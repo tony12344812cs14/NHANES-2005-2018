@@ -1,9 +1,0 @@
-feature,source_label,n_source,n_positive,nhis_validation_auroc
-nhis_phq8,PHQ-8 >= 10,26231,1865,
-food_insecurity,FDSCAT4_A,25555,1921,0.8706957152175446
-medical_bills,PAYBLL12M_A,26189,2549,0.7698197637769152
-delay_care_cost,MEDDL12M_A,26229,1693,0.8147568370511573
-delay_care_transport,TRANSPOR_A,25526,1438,0.7110149727872331
-insufficient_aerobic_activity,PA18_02R_A,25761,13805,0.7215473012177499
-vision_difficulty,VISIONDF_A,26225,4980,0.71590905868709
-hearing_difficulty,HEARINGDF_A,26224,4658,0.7651921180501309

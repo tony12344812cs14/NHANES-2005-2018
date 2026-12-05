@@ -35,8 +35,8 @@ XGB_FIXED = dict(learning_rate=0.05, n_estimators=2000, subsample=0.8, colsample
                  n_jobs=THREADS, random_state=SEED)
 
 
-def logreg_matrix(train, test, dic, *, return_groups=False):
-    """Fit on training rows, optionally returning the original feature of each encoded column."""
+def logreg_matrix(train, test, dic):
+    """Design matrices for logistic regression, fitted on the training rows."""
     cat = [c for c in train if dic.get(c) == "categorical"]
     num = [c for c in train if c not in cat]
     na_cols = [c for c in num if (train[c] == -1).any()]
@@ -55,19 +55,7 @@ def logreg_matrix(train, test, dic, *, return_groups=False):
         ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), nums),
         ("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20, sparse_output=False), cat),
     ])
-    A, B = ct.fit_transform(tr), ct.transform(te)
-    if not return_groups:
-        return A, B
-
-    stats = ct.named_transformers_["num"].named_steps["simpleimputer"].statistics_ if nums else []
-    groups = [name for name, stat in zip(num + na_cols, stats) if not np.isnan(stat)]
-    if cat:
-        encoder = ct.named_transformers_["cat"]
-        for name, categories, infrequent in zip(cat, encoder.categories_, encoder.infrequent_categories_):
-            width = len(categories) if infrequent is None else len(categories) - len(infrequent) + 1
-            groups.extend([name] * width)
-    assert len(groups) == A.shape[1]
-    return A, B, groups
+    return ct.fit_transform(tr), ct.transform(te)
 
 
 def fit_logreg(Xtr, ytr, params):
