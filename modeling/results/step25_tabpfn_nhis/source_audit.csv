@@ -1,0 +1,2 @@
+feature,source_label,n_source,n_positive,nhis_validation_auroc
+insufficient_aerobic_activity,PA18_02R_A,25761,13805,0.7215473012177499

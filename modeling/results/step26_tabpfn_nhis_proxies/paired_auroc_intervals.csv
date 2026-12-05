@@ -1,0 +1,3 @@
+phase,candidate,n_test_cycles,adjusted_lower_auroc_vs_aerobic,adjusted_upper_auroc_vs_aerobic
+pilot,delay_care_cost,3,-0.002056772876932773,0.00038570536536826133
+pilot,social_participation_difficulty,3,-0.0017615772692700052,0.0008892883460836569

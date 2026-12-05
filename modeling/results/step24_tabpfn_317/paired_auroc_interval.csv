@@ -1,0 +1,2 @@
+comparison,method,replicates,auroc_lower_95,auroc_upper_95
+TabPFN minus Elastic Net,"paired masked-PSU bootstrap, fixed models",3000,0.0001335264111524016,0.005093988013817451

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("NHANES_DATA", ROOT / "data"))
 WORK = Path(os.environ.get("NHANES_WORK", ROOT / "outputs"))
 RESULTS = WORK / "modeling"
+REPORTS = ROOT / "modeling" / "results"
 DRUG_FILE = DATA / "RXQ_DRUG.xpt"  # Multum drug categories, one file for all cycles
 THREADS = int(os.environ.get("THREADS", "4"))
 

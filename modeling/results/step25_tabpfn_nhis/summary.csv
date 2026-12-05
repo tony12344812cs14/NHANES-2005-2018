@@ -1,0 +1,2 @@
+mode,reference,n_test_cycles,auroc,reference_auroc,delta_auroc,auprc,reference_auprc,delta_auprc,auroc_weighted,reference_auroc_weighted,delta_auroc_weighted
+insufficient_aerobic_activity,step24_317,3,0.8786864669049367,0.8783135617171655,0.00037290518777129594,0.47282789840014566,0.47217543357132774,0.0006524648288179224,0.883859336129656,0.8834482781216203,0.0004110580080357214

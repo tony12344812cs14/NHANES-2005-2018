@@ -3,7 +3,9 @@
 預測目標：憂鬱（PHQ-9 ≥ 10），資料為 `outputs/features/features_2005_2018.csv.gz`
 （33,498 人 × 317 個特徵，2005–06 到 2017–18 共 7 個 cycle，盛行率 8.9%）。
 
-每個 step 是一本 notebook（`stepN_*.ipynb`），存有結果表與圖，打開就能看。最上面的 `RUN = False` 時只讀 `$NHANES_WORK/modeling/` 裡已存的結果來畫；`RUN = True` 才重新訓練（`QUICK = True` 只跑一折）。多個 step 共用的程式在 `nhanes/loco.py`、`nhanes/paper1.py`、`nhanes/vae.py`、`nhanes/knhanes.py`；用到 paper1 資料表的 step 以環境變數 `PAPER1_CSV`、`PAPER1_REPRO` 指定路徑（原本是命令列參數）。用到 KNHANES 的 step（10、11）以 `KNHANES_DATA` 指定 KNHANES 檔案所在的資料夾（KNHANES 要註冊才能下載，不放在 repo）。
+Step 0–20 的 notebook（`stepN_*.ipynb`）內附結果表與圖。最上面的 `RUN = False` 時讀取 `$NHANES_WORK/modeling/` 的執行產物，`RUN = True` 才重新訓練（`QUICK = True` 只跑一折）。多個 step 共用的程式在 `nhanes/loco.py`、`nhanes/paper1.py`、`nhanes/vae.py`、`nhanes/knhanes.py`。用到 paper1 資料表的 step 以 `PAPER1_CSV`、`PAPER1_REPRO` 指定路徑。Step 10、11 以 `KNHANES_DATA` 指定 KNHANES 檔案所在的資料夾。
+
+Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/results/`](results/)。NHIS 與 TabPFN 基線的逐人預測及重跑用輸入位於 `$NHANES_WORK/modeling/`。
 
 ## 計畫
 
@@ -13,7 +15,7 @@
 | 1 | 切資料：leave-one-cycle-out（主要）、2005–14 訓練 / 2015–18 測試、隨機分層 5-fold（樂觀上限） | LOCO 完成；時間切分、隨機 5-fold 未做 |
 | 2 | 模型：logistic regression（elastic net，基準）、XGBoost（主模型）；再比較 kNN、CatBoost、TabM（step 2）；人口學特徵的參考模型之後再加 | 5 個模型完成；人口學參考模型未做 |
 | 3 | 指標：**AUROC（主指標，10/29 使用者確認）**；輔助 AUPRC、Brier 與校準、固定閾值的敏感度 / 特異度；加權與不加權各報一次 | 已確認 |
-| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | 未開始 |
+| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 21 完成完整 317 特徵的 Elastic Net / XGBoost SHAP，TabPFN 待做 |
 | 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | step 9、10、11、12 完成；step 13（學習曲線）完成；step 18、19 完成 |
 | 6 | 特定族群：懷孕者，一般模型對只用該族群訓練的模型（step 14）、只用前 k 個強特徵（step 15） | step 14、15 完成 |
 | 7 | 表格基礎模型用在其他論文的族群和變數上：Chen 2025（獨居者）、Jin 2025（PFAS）、ShangGuan 2026（少運動者）、Price 2024（穿戴裝置）（step 16） | 完成 |
@@ -771,3 +773,223 @@ NHANES LOCO 平均 AUROC（elastic net / XGBoost）：
 - 用其他 9 折選出「敏感度 80%」的閾值，套到測試折上：敏感度 0.80、特異度 0.63、PPV 0.17（base），各版本差不多。
 - **結論**：對 TabPFN，類別不平衡不需要處理。改上下文不會提升 AUROC，過採樣和 SMOTE 還會傷害；要分 0/1 時，直接用 base 的機率選閾值即可（例如依目標敏感度）。
 
+### Step 21 留出週期的 SHAP 分析
+
+沿用 Step 1 的 317 個特徵與七期 LOCO，每期只解釋留出的受試者，共 33,498 人。Elastic Net 使用訓練
+折均值作為 interventional LinearSHAP 背景，將 one-hot 欄及不適用指標的具正負號貢獻加回原始變數。
+XGBoost 使用原生 TreeSHAP。每折檢查預測與 Step 1 一致，並驗證 SHAP 加上基準值可重建模型分數。
+重要性以各期平均絕對 SHAP 再等權平均，方向圖則彙整各取值的個人 SHAP 平均。
+
+| 特徵 | Elastic Net 排名／平均絕對 SHAP | XGBoost 排名／平均絕對 SHAP |
+|---|---:|---:|
+| 曾告訴醫師有睡眠困擾 `SLQ050` | 1／0.336 | 2／0.379 |
+| 自評整體健康 `HSD010` | 3／0.219 | 1／0.382 |
+| 另一題自評整體健康 `HUQ010` | 5／0.130 | 4／0.151 |
+| 混亂或記憶問題 `PFQ057` | 8／0.107 | 3／0.165 |
+| 年齡 `RIDAGEYR` | 2／0.244 | 10／0.101 |
+
+`SLQ050` 與兩題自評健康在兩個模型的七期都排進前十。睡眠困擾、自評健康差、活動困難較多及有
+混亂或記憶問題時，兩模型的平均 SHAP 都往更高的 PHQ-9 陽性預測分數移動。SHAP 衡量模型歸因，
+相近變數的訊息可能分配到不同欄位。結果對應完整特徵的 NHANES 主分析。
+
+設定好 Step 1 預測與參數輸出後，在 repo 根目錄執行 `python -m nhanes.shap_analysis`。結果寫到
+`modeling/results/step21_shap/`，包含重要性及跨週期排名、特徵方向、逐折驗證與兩張圖。
+
+### Step 22 原始 TabPFN-3.5 Regressor 的 SHAP
+
+使用 Step 8 的 `step8_bundle/`（`data.csv.gz`、`columns.json`）、原有十折分折與 `tabpfn==9.2.0`。
+每折沿用原模型的其餘九折作為上下文，抽取留出者做 permutation SHAP。參考列只從該折訓練資料抽樣，
+每次評估特徵順序及其反向。SHAP 單位為預測 PHQ-9 分數。結果為近似值，輸出同一折內兩組抽樣的
+排名相關和跨折排名，並檢查基準值加上各欄貢獻可重建模型分數。若找到 Step 8 保存的迴歸預測，
+會逐人核對所解釋的預測分數。分析只需要本機模型推理。
+
+先用一折及少量留出者試跑。預設完整分析會跑十折，每折抽 16 人和 8 個參考列。可用 `--reference`
+指向原本的 `step8_out/tabpfn_reg/`，或用 `--model-path` 指向本機的 Step 8 權重。
+
+```bash
+STEP8_BUNDLE=/path/to/step8_bundle python -m nhanes.tabpfn_shap \
+  --folds 0 --samples 4 --pairs 2 --out /tmp/step22-pilot
+STEP8_BUNDLE=/path/to/step8_bundle python -m nhanes.tabpfn_shap
+```
+
+正式輸出位於 `modeling/results/step22_tabpfn_shap/`。目前程式已備妥，等取得原始 Step 8 資料包後才能產生結果。
+
+### Step 23 逐一篩選 NHIS 衍生特徵
+
+以全量 NHANES 的 317 個內部特徵為基線。用 2005–12 訓練、2013–14 驗證，另用 2005–14 訓練、
+2015–16 驗證。從既有的 Elastic Net、XGBoost、CatBoost 選兩期平均 AUROC 最高的基線，之後固定
+分類器與參數。三種基線分別固定為 Step 1 的 Elastic Net（`C=0.01, l1_ratio=0.5`）、250 棵深度 3
+的 XGBoost（`min_child_weight=10`）和 260 棵深度 4 的 CatBoost。每個候選均與該基線在相同樣本上配對比較。
+
+外部來源是 NHIS 2022。保留年滿 20 歲、未回報目前懷孕且 PHQ-8 八題全答的 26,231 人，將 44 個
+共同特徵對齊到 NHANES。以 NHIS 的 44 欄訓練 Elastic Net 估計 PHQ-8 ≥ 10 的風險分數，並以
+XGBoost 訓練七個代理欄位（食物不安全、醫藥帳單支付困難、因費用延誤就醫、因交通延誤就醫、
+有氧活動不足、視力困難、聽力困難）。另外測試「食物不安全＋醫藥帳單」和「費用延誤＋交通延誤」
+兩個事先指定組合。代理模型在 NHIS 內驗證後以全量 NHIS 重訓，再為 NHANES 每位受訪者產生
+估計分數。題目與編碼見 [NHIS 2022 成人代碼簿](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Dataset_Documentation/NHIS/2022/adult-codebook.pdf)。
+
+晉級條件為兩期 AUROC 都上升、平均增益至少 0.002、平均 AP 持平或上升，且平均 AUROC 增益的
+Bonferroni 校正單側 95% 下界大於零。使用相同測試樣本配對重抽，依 NHANES 公開的分層和 PSU
+做 3,000 次 Rao–Wu bootstrap，估計固定模型的評估不確定性。最後以 2005–16 重訓並測完整的
+2017–18。只有篩選通過的最佳候選進入確認測試，達到相同的效應量與 AP 門檻、且雙側 95% AUROC
+差值區間下界大於零才保留。NHANES 依時間向前切分，NHIS 2022 用作回溯性外部來源。
+抽樣欄位見 [CDC NHANES 變異估計文件](https://wwwn.cdc.gov/nchs/nhanes/tutorials/varianceestimation.aspx)。
+
+執行前將成人資料壓縮檔放在 `data/nhis/adult22csv.zip`，並準備原有 NHANES 特徵表。
+[CDC NHIS 2022 成人資料](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Datasets/Data/NHIS/2022/adult22csv.zip)
+
+```bash
+python -m nhanes.nhis_ablation
+```
+
+輸出在 `$NHANES_WORK/modeling/step23_nhis_ablation/`，包含基線比較、各代理模型的 NHIS 驗證、
+逐期候選結果、多重比較校正後的篩選表、最終測試和保留清單。
+
+純內部的兩期平均驗證 AUROC 為 CatBoost **0.87073**、Elastic Net 0.86946、XGBoost 0.86754。
+CatBoost 的平均驗證 AP 為 0.48690。以此為基線，10 個設定全部淘汰。
+
+| 候選 | 平均 ΔAUROC | 平均 ΔAP | ΔAUROC 校正後下界 |
+|---|---:|---:|---:|
+| 有氧活動不足的估計分數 | +0.00098 | +0.00176 | −0.00130 |
+| 因費用延誤就醫的估計分數 | −0.00020 | −0.00165 | −0.00285 |
+| 醫藥帳單支付困難的估計分數 | −0.00028 | +0.00134 | −0.00316 |
+| NHIS PHQ-8 風險分數 | −0.00308 | −0.01035 | −0.00648 |
+
+有氧活動不足是唯一在兩期都提高 AUROC 的候選，平均改善小於 0.002，且校正後下界低於零。
+2017–18 完整測試期使用純內部 CatBoost，4,779 人的 AUROC 為 **0.85987**，AP 為 **0.41615**。
+
+### Step 24 TabPFN-3.5 Regressor 使用完整 317 個特徵
+
+沿用 Step 1 的 33,498 位 NHANES 受訪者與七期 LOCO。每次留出一個完整週期，TabPFN-3.5 Regressor
+用其餘六期的 PHQ-9 總分建立上下文。模型使用 `tabpfn==9.2.0` 的 3.5 預設設定及種子 42。
+輸入有 162 個類別欄位及 155 個連續欄位，評估以 PHQ-9 ≥ 10 算 AUROC、加權 AUROC 和 AP，
+另報總分預測的 MAE 和 RMSE。這組使用 317 個 NHANES 欄位。
+
+```bash
+python -m nhanes.tabpfn_loco --check-data
+python -m nhanes.tabpfn_loco
+```
+
+使用已授權的權重可將 `tabpfn-v3.5-20260909.safetensors` 放在 `data/tabpfn/` 或用 `--checkpoint`
+指定位置。首次從官方來源下載則依 Prior Labs 流程完成授權，並設定 `TABPFN_TOKEN`。
+`--cycles 2005-06` 只跑第一期，正式執行會接續已保存的折。顯示記憶體有限時可用
+`--batch-size` 控制每批測試資料的大小。權重授權參考 [Prior Labs 的 TabPFN 說明](https://github.com/PriorLabs/TabPFN/blob/main/README.md)。
+
+RTX 3090 上七期全部完成（PyTorch 2.5.1+cu121）。結果為各個留出週期等權平均。
+
+| 模型 | AUROC（平均 ± 標準差） | 加權 AUROC | AP |
+|---|---:|---:|---:|
+| TabPFN-3.5 Regressor | **0.87617 ± 0.00991** | **0.88023** | **0.48802** |
+| Step 1 Elastic Net | 0.87352 ± 0.01082 | 0.87696 | 0.48109 |
+| Step 1 XGBoost | 0.87107 ± 0.00972 | 0.87530 | 0.48128 |
+
+與 Elastic Net 逐人核對後，TabPFN 的七期 AUROC 都提升，平均差為 **+0.00265**，AP 有六期提升，
+平均差為 **+0.00694**。固定已擬合模型，分期以 NHANES 的分層 PSU 配對重抽 3,000 次，平均 AUROC
+差的 95% 區間為 **[+0.00013, +0.00509]**。PHQ-9 總分預測的 MAE 與 RMSE 分別為 2.35160 和 3.32389。
+
+輸出寫在 `$NHANES_WORK/modeling/step24_tabpfn_317/`，包括七期預測、逐期指標、總表與 Step 1 的
+配對比較。
+
+### Step 25 TabPFN-3.5 加入有氧活動不足代理分數
+
+依 Step 23 的時間驗證結果，選用「有氧活動不足」作為代理欄位。先用 NHIS 2022 的 44 個共同特徵
+訓練 XGBoost，以未達有氧活動建議量（`PA18_02R_A` 為 1 或 2）為目標。再用這個模型為每位
+NHANES 受訪者產生代理分數，加到原本的 317 個特徵。
+
+沿用 Step 24 的 TabPFN-3.5 Regressor、權重、種子及 PHQ-9 總分訓練目標。在 2005–06、2011–12、
+2017–18 三期各留出一期，對相同的 13,348 位測試者評估 PHQ-9 ≥ 10 的 AUROC、加權 AUROC 和 AP。
+對照模型使用原本的 317 個特徵。
+
+```bash
+python -m nhanes.tabpfn_nhis --prepare
+python -m nhanes.tabpfn_nhis
+```
+
+輸出位於 `$NHANES_WORK/modeling/step25_tabpfn_nhis/`，含逐期配對結果和代理模型在 NHIS 的驗證表現。
+
+| 特徵 | 平均 AUROC | 平均 AP |
+|---|---:|---:|
+| 317 個 NHANES 特徵 | 0.87831 | 0.47218 |
+| 317 個 NHANES 特徵加有氧活動不足分數 | 0.87869 | 0.47283 |
+
+AUROC 在三期中的兩期上升，平均差為 +0.00037，AP 平均差為 +0.00065。固定模型的 AUROC 差值
+經 NHANES 分層 PSU 配對 bootstrap，沿用初步篩選的多重比較校正後，95% 區間為
+[−0.00082, +0.00163]。這三期的增益幅度很小。
+
+### Step 26 有氧活動不足與另一個 NHIS 代理分數的組合
+
+保留 Step 25 已產生的有氧活動不足分數，逐一測試再加入「社交活動參與困難」
+（`SOCSCLPAR_A`，任何程度的困難）或「過去 12 個月因費用延誤就醫」（`MEDDL12M_A`）。
+兩個額外分數都用 NHIS 2022 的 44 個對齊欄位訓練 XGBoost，再套到 NHANES。
+題目定義見 [NHIS 成人檔摘要](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Dataset_Documentation/NHIS/2022/adult-summary.pdf)。
+
+兩種 319 欄組合都先在 2005–06、2011–12、2017–18 和單加有氧的 318 欄模型及純內部的 317 欄
+模型比較。三組沿用相同 TabPFN-3.5 設定、整個留出週期和 PHQ-9 訓練目標。只有平均 AUROC 較單
+加有氧增加至少 0.002、至少兩期 AUROC 上升，且對兩個基線的平均 AP 持平或上升，才把最佳組合
+推進另外四期確認。兩個組合對單加有氧的 AUROC 差，以分層抽樣 PSU 配對 bootstrap 3,000 次，
+並做兩項比較的 Bonferroni 校正。
+
+```bash
+python -m nhanes.tabpfn_nhis_proxies --prepare
+python -m nhanes.tabpfn_nhis_proxies
+```
+
+結果寫在 `$NHANES_WORK/modeling/step26_tabpfn_nhis_proxies/`，包含代理模型在 NHIS 的驗證表現、
+逐期預測與對兩個基線的配對差值。
+
+| 三期設定 | 平均 AUROC | 平均 AP | 相對單加有氧的 ΔAUROC | 相對單加有氧的 ΔAP |
+|---|---:|---:|---:|---:|
+| 317 欄純內部 | 0.87831 | 0.47218 | −0.00037 | −0.00065 |
+| 單加有氧活動不足 | 0.87869 | 0.47283 | 0.00000 | 0.00000 |
+| 有氧活動不足＋社交活動參與困難 | 0.87828 | 0.46751 | −0.00040 | −0.00532 |
+| 有氧活動不足＋因費用延誤就醫 | 0.87789 | 0.46580 | −0.00080 | −0.00703 |
+
+社交活動參與困難和因費用延誤就醫相對單加有氧的 AUROC 校正後 95% 區間分別為
+[−0.00176, +0.00089] 和 [−0.00206, +0.00039]。兩個組合都低於單加有氧的平均 AUROC 和 AP，
+所以初試中沒有組合達到另四期確認的條件。
+
+### Step 27 同一個有氧代理分數在其他模型上的配對比較
+
+使用 Step 25 已生成的「有氧活動不足」NHIS 代理分數，逐一測試 Elastic Net、XGBoost、CatBoost、
+kNN、TabM。每個模型均用原 317 欄與 318 欄重擬合，在相同七個 NHANES 留出週期與相同受訪者上
+比較 PHQ-9 ≥ 10 的 AUROC、AP 與加權 AUROC。
+
+Elastic Net 使用 Step 1 的 `C=0.01, l1_ratio=0.5`，兩臂用同一個 Elastic Net 求解器。
+XGBoost 固定 Step 1 內層調參決定的逐期設定，CatBoost 固定 Step 23 的深度 4／260 棵樹，
+kNN 固定 Step 2 每期所選的 400 鄰居。TabM 使用 Step 2 的模型及早停程式，兩臂的 15% 早停
+切分都取自同一外層訓練資料。
+
+```bash
+python -m nhanes.aerobic_models
+# 使用含 TabM 0.0.3 與 CUDA PyTorch 的環境
+python -m nhanes.aerobic_models --models tabm --jobs 1
+python -m nhanes.aerobic_models --summarize
+```
+
+逐人配對預測、逐期差值和總表在 `$NHANES_WORK/modeling/step27_aerobic_models/`。
+
+七期配對結果如下。AUROC 差值的區間以已擬合模型的預測，由每期公開分層和 PSU 做 3,000 次配對
+bootstrap，並對五個模型做 Bonferroni 校正。
+
+| 模型 | AUROC 317 欄 → 加有氧 | ΔAUROC | ΔAP | AUROC 提升的期數 | ΔAUROC 校正後 95% 區間 |
+|---|---:|---:|---:|---:|---:|
+| kNN | 0.80166 → 0.80495 | +0.00329 | +0.00460 | 7/7 | [+0.00203, +0.00455] |
+| CatBoost | 0.87252 → 0.87377 | +0.00124 | +0.00153 | 5/7 | [+0.00004, +0.00242] |
+| XGBoost | 0.87107 → 0.87177 | +0.00070 | +0.00194 | 4/7 | [−0.00099, +0.00237] |
+| Elastic Net | 0.87365 → 0.87331 | −0.00033 | −0.00033 | 2/7 | [−0.00074, +0.00007] |
+| TabM | 0.87053 → 0.86987 | −0.00066 | +0.00033 | 2/7 | [−0.00210, +0.00077] |
+
+kNN 的 AUROC 和 AP 在七期都提升。CatBoost 的 AUROC 增益較小，校正後區間下界接近零。
+`common_three_cycles.csv` 亦保存與 Step 25 TabPFN 相同的三期比較。
+
+### 結果檔案索引
+
+| 實驗 | 彙總與逐期結果 |
+|---|---|
+| Step 21 Elastic Net、XGBoost SHAP | [SHAP 圖與彙總表](results/step21_shap/) |
+| Step 22 原始 TabPFN-3.5 SHAP | [待取得 Step 8 資料包](results/step22_tabpfn_shap/) |
+| Step 23 NHIS 衍生特徵的時間驗證 | [代理特徵篩選](results/step23_nhis_ablation/) |
+| Step 24 TabPFN-3.5 Regressor、317 欄 | [七期結果與基線比較](results/step24_tabpfn_317/) |
+| Step 25 TabPFN-3.5 加入有氧活動不足代理分數 | [與純 317 欄的配對比較](results/step25_tabpfn_nhis/) |
+| Step 26 TabPFN-3.5 的代理分數組合 | [代理組合比較](results/step26_tabpfn_nhis_proxies/) |
+| Step 27 五種模型的有氧代理分數比較 | [七期配對結果](results/step27_aerobic_models/) |
