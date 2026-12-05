@@ -13,7 +13,7 @@
 | 1 | 切資料：leave-one-cycle-out（主要）、2005–14 訓練 / 2015–18 測試、隨機分層 5-fold（樂觀上限） | LOCO 完成；時間切分、隨機 5-fold 未做 |
 | 2 | 模型：logistic regression（elastic net，基準）、XGBoost（主模型）；再比較 kNN、CatBoost、TabM（step 2）；人口學特徵的參考模型之後再加 | 5 個模型完成；人口學參考模型未做 |
 | 3 | 指標：**AUROC（主指標，10/29 使用者確認）**；輔助 AUPRC、Brier 與校準、固定閾值的敏感度 / 特異度；加權與不加權各報一次 | 已確認 |
-| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | 未開始 |
+| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 22 完成完整 317 特徵的 Elastic Net / XGBoost SHAP，TabPFN 待做 |
 | 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | step 9、10、11、12 完成；step 13（學習曲線）完成；step 18、19 完成 |
 | 6 | 特定族群：懷孕者，一般模型對只用該族群訓練的模型（step 14）、只用前 k 個強特徵（step 15） | step 14、15 完成 |
 | 7 | 表格基礎模型用在其他論文的族群和變數上：Chen 2025（獨居者）、Jin 2025（PFAS）、ShangGuan 2026（少運動者）、Price 2024（穿戴裝置）（step 16） | 完成 |
@@ -771,3 +771,26 @@ NHANES LOCO 平均 AUROC（elastic net / XGBoost）：
 - 用其他 9 折選出「敏感度 80%」的閾值，套到測試折上：敏感度 0.80、特異度 0.63、PPV 0.17（base），各版本差不多。
 - **結論**：對 TabPFN，類別不平衡不需要處理。改上下文不會提升 AUROC，過採樣和 SMOTE 還會傷害；要分 0/1 時，直接用 base 的機率選閾值即可（例如依目標敏感度）。
 
+### Step 22 留出週期的 SHAP 分析
+
+沿用 Step 1 的 317 個特徵與七期 LOCO，每期只解釋留出的受試者，共 33,498 人。Elastic Net 使用訓練
+折均值作為 interventional LinearSHAP 背景，將 one-hot 欄及不適用指標的具正負號貢獻加回原始變數。
+XGBoost 使用原生 TreeSHAP。每折檢查預測與 Step 1 一致，並驗證 SHAP 加上基準值可重建模型分數。
+重要性以各期平均絕對 SHAP 再等權平均，方向圖則彙整各取值的個人 SHAP 平均。
+
+| 特徵 | Elastic Net 排名／平均絕對 SHAP | XGBoost 排名／平均絕對 SHAP |
+|---|---:|---:|
+| 曾告訴醫師有睡眠困擾 `SLQ050` | 1／0.336 | 2／0.379 |
+| 自評整體健康 `HSD010` | 3／0.219 | 1／0.382 |
+| 另一題自評整體健康 `HUQ010` | 5／0.130 | 4／0.151 |
+| 混亂或記憶問題 `PFQ057` | 8／0.107 | 3／0.165 |
+| 年齡 `RIDAGEYR` | 2／0.244 | 10／0.101 |
+
+`SLQ050` 與兩題自評健康在兩個模型的七期都排進前十。睡眠困擾、自評健康差、活動困難較多及有
+混亂或記憶問題時，兩模型的平均 SHAP 都往更高的 PHQ-9 陽性預測分數移動。SHAP 衡量模型歸因，
+相近變數的訊息可能分配到不同欄位。結果對應完整特徵的 NHANES 主分析。
+
+設定好 Step 1 預測與參數輸出後，在 repo 根目錄執行 `python -m nhanes.shap_analysis`。結果寫到
+`$NHANES_WORK/modeling/step22_shap/`，包含重要性及跨週期排名、特徵方向、逐折驗證與兩張圖。
+
+已保存的結果與圖表見 [Step 22 彙總資料](step22_shap/)。
