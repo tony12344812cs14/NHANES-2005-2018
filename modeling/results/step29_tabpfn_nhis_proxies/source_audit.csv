@@ -1,0 +1,3 @@
+feature,source_label,n_source,n_positive,nhis_validation_auroc
+social_participation_difficulty,SOCSCLPAR_A,26219,2910,0.887897470371697
+delay_care_cost,MEDDL12M_A,26229,1693,0.8147568370511573
