@@ -98,6 +98,16 @@ def explain_fold(data, X, categorical, fold, args, model_class):
     predict = prediction_function(model, X, categorical, args.batch_size)
     values = X.iloc[sample].to_numpy(dtype=float, na_value=np.nan)
     background = X.iloc[reference].to_numpy(dtype=float, na_value=np.nan)
+    # Check the refitted model against the Step 8 predictions before the slow SHAP computation.
+    # 0.005 PHQ-9 points allows GPU floating-point differences between runs.
+    original = args.reference / f"fold{fold}.csv"
+    max_reference_difference = None
+    if original.is_file():
+        original_score = pd.read_csv(original).set_index("SEQN").score
+        expected = data.SEQN.iloc[sample].map(original_score).to_numpy()
+        refitted = predict(values)
+        np.testing.assert_allclose(refitted, expected, atol=5e-3, rtol=1e-5)
+        max_reference_difference = float(np.abs(refitted - expected).max())
     # Independent background blocks give a descriptive check on Monte Carlo rank stability.
     estimates = [permutation_shap(predict, values, part, rng) for part in np.array_split(background, 2) if len(part)]
     weights = [len(part) for part in np.array_split(background, 2) if len(part)]
@@ -105,14 +115,6 @@ def explain_fold(data, X, categorical, fold, args, model_class):
     base = float(np.average([base for _, _, base in estimates], weights=weights))
     predicted = estimates[0][1]
     np.testing.assert_allclose(base + shap.sum(axis=1), predicted, atol=1e-6, rtol=0)
-
-    original = args.reference / f"fold{fold}.csv"
-    max_reference_difference = None
-    if original.is_file():
-        original_score = pd.read_csv(original).set_index("SEQN").score
-        expected = data.SEQN.iloc[sample].map(original_score).to_numpy()
-        np.testing.assert_allclose(predicted, expected, atol=1e-3, rtol=1e-5)
-        max_reference_difference = float(np.abs(predicted - expected).max())
 
     stability = None
     if len(estimates) == 2:
