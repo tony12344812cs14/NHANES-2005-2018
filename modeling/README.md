@@ -32,7 +32,7 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 |---|---|---|
 | **AUROC**（主指標） | 隨機挑一個憂鬱者、一個非憂鬱者，模型給憂鬱者較高分數的機率；0.5 = 亂猜、1 = 完美。只看排序，不受機率尺度與盛行率影響 | `roc_auc_score(y, p)` |
 | 加權 AUROC | 同上，但把樣本推回美國人口：每一對人的重要性 = 兩人調查權重相乘 | `roc_auc_score(y, p, sample_weight=WTMEC2YR)` |
-| AUPRC | precision–recall 曲線下面積，著重模型抓陽性的能力；基準值等於盛行率（約 0.09），不是 0.5 | `average_precision_score(y, p)` |
+| AUPRC | 以 Average Precision（AP）概括 precision–recall 曲線，著重模型辨識陽性的能力。隨機排序的基準約等於陽性比例（約 0.09）。 | `average_precision_score(y, p)` |
 | Brier | 預測機率與實際 0/1 的均方差，越低越好；同時反映區辨力與校準 | `brier_score_loss(y, p)` |
 
 彙總方式：
@@ -861,11 +861,12 @@ CatBoost 的平均驗證 AP 為 0.48690。以此為基線，10 個設定全部�
 ### Step 24 完整 317 個 NHANES 特徵的六模型比較
 
 六種模型都使用純 NHANES 的 317 個欄位，在 33,498 位受訪者上做七期 LOCO。每次留出一個完整週期，
-以 PHQ-9 ≥ 10 評估 AUROC、加權 AUROC 和 AP。先算每期指標，再對七期等權平均。
+以 PHQ-9 ≥ 10 評估 AUROC、加權 AUROC 和 AUPRC。AUPRC 沿用前面步驟的 Average Precision 計算方式。
+先算每期指標，再對七期等權平均。
 TabPFN 使用本步驟的結果，其餘五種使用 Step 27 的純 317 欄配對基線。
 [六模型總表 CSV](results/step24_tabpfn_317/models_317_summary.csv)
 
-| 模型 | 平均 AUROC | 平均加權 AUROC | 平均 AP |
+| 模型 | 平均 AUROC | 平均加權 AUROC | 平均 AUPRC |
 |---|---:|---:|---:|
 | TabPFN-3.5 Regressor | **0.87617** | **0.88023** | **0.48802** |
 | Elastic Net | 0.87365 | 0.87696 | 0.48180 |
@@ -888,8 +889,8 @@ python -m nhanes.tabpfn_loco
 `--cycles 2005-06` 只跑第一期，正式執行會接續已保存的折。顯示記憶體有限時可用
 `--batch-size` 控制每批測試資料的大小。權重授權參考 [Prior Labs 的 TabPFN 說明](https://github.com/PriorLabs/TabPFN/blob/main/README.md)。
 
-原有的逐人配對比較使用 Step 1 擬合的 Elastic Net（AUROC 0.87352，AP 0.48109）。相較於這個基線，
-TabPFN 的七期 AUROC 都提升，平均差為 **+0.00265**，AP 有六期提升，平均差為 **+0.00694**。
+原有的逐人配對比較使用 Step 1 擬合的 Elastic Net（AUROC 0.87352，AUPRC 0.48109）。相較於這個基線，
+TabPFN 的七期 AUROC 都提升，平均差為 **+0.00265**，AUPRC 有六期提升，平均差為 **+0.00694**。
 固定已擬合模型，分期以 NHANES 的分層 PSU 配對重抽 3,000 次，平均 AUROC 差的 95% 區間為
 **[+0.00013, +0.00509]**。[與 Step 1 的逐期配對結果](results/step24_tabpfn_317/paired_step1_differences.csv)
 
