@@ -32,7 +32,7 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 |---|---|---|
 | **AUROC**（主指標） | 隨機挑一個憂鬱者、一個非憂鬱者，模型給憂鬱者較高分數的機率；0.5 = 亂猜、1 = 完美。只看排序，不受機率尺度與盛行率影響 | `roc_auc_score(y, p)` |
 | 加權 AUROC | 同上，但把樣本推回美國人口：每一對人的重要性 = 兩人調查權重相乘 | `roc_auc_score(y, p, sample_weight=WTMEC2YR)` |
-| AUPRC | 概括 precision–recall 曲線，統一用梯形法：`precision_recall_curve` 後以 `auc(recall, precision)` 積分（`nhanes/metrics.py` 的 `trapezoidal_auprc`；`nhanes/loco.py` 的 `metrics()` 預設也用它）。Step 1–7 已由保存的預測重算（12/07），Step 23–27 原本就是梯形法；**Step 9–19 的報表仍是舊的 Average Precision（AP）**，因為逐人預測檔已不在，要重跑才能換算。隨機排序的基準約等於陽性比例（約 0.09）。 | `trapezoidal_auprc(y, p)` |
+| AUPRC / AP | **AUPRC**：precision–recall 曲線下面積，用梯形法，`precision_recall_curve` 後以 `auc(recall, precision)` 積分（`nhanes/metrics.py` 的 `trapezoidal_auprc`；`nhanes/loco.py` 的 `metrics()` 預設也用它）。**AP（尚未修改）**：舊的 Average Precision（`average_precision_score`，階梯加總），和 AUPRC 不能直接比較。各步驟：Step 1–7 = AUPRC（12/07 由保存的預測重算）；Step 8 沒有報這個指標；**Step 9–19 = AP（尚未修改）**，逐人預測檔已不在，正在重跑（12/07 開始），跑完會改成 AUPRC；Step 23–27 = AUPRC。隨機排序的基準約等於陽性比例（約 0.09）。 | AUPRC：`trapezoidal_auprc(y, p)`；AP：`average_precision_score(y, p)` |
 | Brier | 預測機率與實際 0/1 的均方差，越低越好；同時反映區辨力與校準 | `brier_score_loss(y, p)` |
 
 彙總方式：
@@ -429,7 +429,7 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 | NHANES + KNHANES（step 11） | 0.834 ± 0.014 | 0.833 ± 0.011 |
 | 逐 cycle 差異的平均（最小、最大） | +0.0001（−0.0028、+0.0027） | −0.0005（−0.0016、+0.0008） |
 
-- **沒有提升**。7 個 cycle 的差異都在 ±0.003 以內；elastic net 有 3 個 cycle 變好，XGBoost 有 2 個。AUPRC 也幾乎不變（0.389 → 0.387、0.392 → 0.391）。
+- **沒有提升**。7 個 cycle 的差異都在 ±0.003 以內；elastic net 有 3 個 cycle 變好，XGBoost 有 2 個。AP（尚未修改）也幾乎不變（0.389 → 0.387、0.392 → 0.391）。
 - **Brier 變差**（0.160 → 0.168、0.153 → 0.160）。加入盛行率較低的韓國資料後，class weight 變大，預測機率被往上推得更多；這是機率尺度的變化，不是排序變差。
 - 和 step 10 一致：NHANES 已有 33,498 人，主要訊號在兩國相同，韓國資料沒有提供新的資訊；兩國不同的部分（體型、飲食）也沒有讓 NHANES 的預測變差。
 - 只用 CPU（`CUDA_VISIBLE_DEVICES=""`，4 個執行緒），65 分鐘。
