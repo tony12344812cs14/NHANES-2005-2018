@@ -812,7 +812,32 @@ STEP8_BUNDLE=/path/to/step8_bundle python -m nhanes.tabpfn_shap \
 STEP8_BUNDLE=/path/to/step8_bundle python -m nhanes.tabpfn_shap
 ```
 
-正式輸出位於 `modeling/results/step22_tabpfn_shap/`。目前程式已備妥，等取得原始 Step 8 資料包後才能產生結果。
+正式輸出位於 `modeling/results/step22_tabpfn_shap/`。
+
+**12/07 結果**（3090 GPU，十折各解釋 16 人、8 個參考列，共 3 小時 48 分）：
+
+- **核對**：重新擬合後的預測和 Step 8 保存的預測，十折最大差 0.00085–0.0032 PHQ-9 分（GPU 浮點差異），都在容許的 0.005 內；
+  比對在算 SHAP 之前做（commit 6327d67，原本 0.001 的容許值在第 0 折以 0.00111 失敗）。可加性誤差 < 2e-15。
+- **同一折兩組參考列的排名相關**：0.736–0.929，平均 0.864，前幾名穩定、後段排名受抽樣影響。
+
+![TabPFN SHAP](results/step22_tabpfn_shap/shap_importance.png)
+
+| 排名 | 特徵 | 平均 \|SHAP\|（PHQ-9 分） | 跨折 SD | 進前 10 的折數 |
+|---:|---|---:|---:|---:|
+| 1 | age | 0.472 | 0.057 | 10 |
+| 2 | out_of_work | 0.466 | 0.249 | 9 |
+| 3 | gender | 0.374 | 0.043 | 10 |
+| 4 | household_income | 0.313 | 0.093 | 10 |
+| 5 | prescriptions_count | 0.266 | 0.070 | 10 |
+| 6 | ever_overweight | 0.257 | 0.044 | 10 |
+| 7 | first_drug_class | 0.169 | 0.063 | 7 |
+| 8 | marital_status | 0.168 | 0.018 | 7 |
+| 9 | time_in_current_job | 0.165 | 0.035 | 8 |
+| 10 | education_level | 0.160 | 0.035 | 6 |
+
+- 年齡、性別、家庭收入、處方藥數量、曾被說過重在十折都進前 10，是最穩定的訊號。
+- `out_of_work` 平均第 2，但跨折 SD 0.249，各折差很多：每折只解釋 16 人，失業者被抽到幾個就會大幅影響。
+- 每折樣本少（16 人），所以只適合看前段排名，不適合細比後段。
 
 ### Step 23 逐一篩選 NHIS 衍生特徵
 
@@ -1041,7 +1066,7 @@ kNN 的 AUROC 和 AUPRC 在七期都提升。CatBoost 的 AUROC 增益較小，�
 | 實驗 | 彙總與逐期結果 |
 |---|---|
 | Step 21 Elastic Net、XGBoost SHAP | [SHAP 圖與彙總表](results/step21_shap/) |
-| Step 22 原始 TabPFN-3.5 SHAP | [待取得 Step 8 資料包](results/step22_tabpfn_shap/) |
+| Step 22 原始 TabPFN-3.5 SHAP | [SHAP 圖、特徵排名與逐折核對](results/step22_tabpfn_shap/) |
 | Step 23 NHIS 衍生特徵的時間驗證 | [代理特徵篩選](results/step23_nhis_ablation/) |
 | Step 24 純 NHANES 317 欄六模型比較 | [七期模型總表、逐期結果與基線比較](results/step24_tabpfn_317/) |
 | Step 25 TabPFN-3.5 加入有氧活動不足代理分數 | [與純 317 欄的配對比較](results/step25_tabpfn_nhis/) |
