@@ -93,7 +93,7 @@ def run(data, full, categorical, inputs, args):
             predictions, _ = predict_cycle(data, full + [PROXY], categorical, cycle, factory, batch_size=0)
             write_csv(predictions, path)
         metrics = fold_metrics(predictions, include_regression=False)
-        print(f"{cycle} AUROC {metrics['auroc']:.5f} | AP {metrics['auprc']:.5f}", flush=True)
+        print(f"{cycle} AUROC {metrics['auroc']:.5f} | AUPRC {metrics['auprc']:.5f}", flush=True)
     summary = comparisons(data, args.out, args.baseline)
     if summary is not None:
         print(summary.round(5).to_string(), flush=True)

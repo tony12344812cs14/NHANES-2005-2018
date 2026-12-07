@@ -125,9 +125,9 @@ def tune(model, data, train_cycles, dic, grid_, extra_train=None):
     return out, float(np.mean(scores[best]))
 
 
-def metrics(y, p, w):
+def metrics(y, p, w, *, precision_recall_metric=average_precision_score):
     return {"auroc": roc_auc_score(y, p), "auroc_weighted": roc_auc_score(y, p, sample_weight=w),
-            "auprc": average_precision_score(y, p), "brier": brier_score_loss(y, p),
+            "auprc": precision_recall_metric(y, p), "brier": brier_score_loss(y, p),
             "n": len(y), "prevalence": float(np.mean(y))}
 
 

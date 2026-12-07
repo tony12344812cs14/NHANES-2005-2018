@@ -116,7 +116,7 @@ def run(data, full, categorical, inputs, args):
                 out_file.parent.mkdir(parents=True, exist_ok=True)
                 write_csv(pred, out_file)
             result = fold_metrics(pred, include_regression=False)
-            print(f"{cycle} {candidate} AUROC {result['auroc']:.5f} | AP {result['auprc']:.5f}", flush=True)
+            print(f"{cycle} {candidate} AUROC {result['auroc']:.5f} | AUPRC {result['auprc']:.5f}", flush=True)
             record_comparisons(data, args.out, args.baseline, args.aerobic / PROXY)
     summary = record_comparisons(data, args.out, args.baseline, args.aerobic / PROXY)
     if summary is not None:

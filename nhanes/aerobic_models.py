@@ -8,9 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import roc_auc_score
 from threadpoolctl import threadpool_limits
 
+from nhanes.metrics import trapezoidal_auprc
 from nhanes.paths import RESULTS, ROOT, WORK
 from nhanes.tabpfn_loco import IDENTITY, SEED, load_cohort, write_csv
 from nhanes.tabpfn_nhis import MEASURES, PROXY
@@ -143,7 +144,7 @@ def summaries(data, out):
             for case in ("baseline", "with_aerobic"):
                 score = pred[case]
                 row[f"{case}_auroc"] = roc_auc_score(pred.depression, score)
-                row[f"{case}_auprc"] = average_precision_score(pred.depression, score)
+                row[f"{case}_auprc"] = trapezoidal_auprc(pred.depression, score)
                 row[f"{case}_auroc_weighted"] = roc_auc_score(pred.depression, score, sample_weight=pred.WTMEC2YR)
             for metric in ("auroc", "auprc", "auroc_weighted"):
                 row[f"delta_{metric}"] = row[f"with_aerobic_{metric}"] - row[f"baseline_{metric}"]
@@ -153,8 +154,8 @@ def summaries(data, out):
         grouped = folds.groupby("model")
         summary = grouped[[c for c in folds if c not in ("model", "test_cycle", "n")]].mean()
         summary.insert(0, "test_cycles", grouped.size())
-        wins = folds.assign(auroc_wins=folds.delta_auroc.gt(0), ap_wins=folds.delta_auprc.gt(0))
-        summary = summary.join(wins.groupby("model")[["auroc_wins", "ap_wins"]].sum())
+        wins = folds.assign(auroc_wins=folds.delta_auroc.gt(0), auprc_wins=folds.delta_auprc.gt(0))
+        summary = summary.join(wins.groupby("model")[["auroc_wins", "auprc_wins"]].sum())
         write_csv(folds, out / "paired_folds.csv")
         write_csv(summary.reset_index(), out / "summary.csv")
         print(summary.round(5).to_string())

@@ -10,8 +10,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score, mean_absolute_error, root_mean_squared_error, roc_auc_score
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error, roc_auc_score
 
+from nhanes.metrics import trapezoidal_auprc
 from nhanes.paths import DATA, RESULTS, WORK
 
 
@@ -89,7 +90,7 @@ def fold_metrics(predictions, *, include_regression=True):
     result = {
         "auroc": roc_auc_score(y, score),
         "auroc_weighted": roc_auc_score(y, score, sample_weight=predictions.WTMEC2YR),
-        "auprc": average_precision_score(y, score),
+        "auprc": trapezoidal_auprc(y, score),
         "n": len(predictions), "n_positive": int(y.sum()),
     }
     if include_regression:
@@ -150,7 +151,7 @@ def run(data, features, categorical, cycles, out, factory, batch_size):
             write_csv(predictions, path)
             print(f"{cycle} scored {len(predictions):,} participants in batches of {chunk}", flush=True)
         result = fold_metrics(predictions)
-        print(f"{cycle} AUROC {result['auroc']:.5f} | AP {result['auprc']:.5f}", flush=True)
+        print(f"{cycle} AUROC {result['auroc']:.5f} | AUPRC {result['auprc']:.5f}", flush=True)
 
     fold_data = []
     for cycle in sorted(data.cycle.unique()):

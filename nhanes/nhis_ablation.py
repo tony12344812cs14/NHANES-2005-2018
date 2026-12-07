@@ -13,6 +13,7 @@ from threadpoolctl import threadpool_limits
 from xgboost import XGBClassifier
 
 from nhanes.loco import CAT_FIXED, FEAT, NOT_FEATURES, SEED, cat_frame, fit_xgb, logreg_matrix, metrics
+from nhanes.metrics import trapezoidal_auprc
 from nhanes.nhis_transfer import load_adults, model_score, shared_target, source_features, source_score
 from nhanes.paths import DATA, RESULTS, THREADS
 
@@ -97,7 +98,7 @@ def predict_period(data, features, dictionary, model, cycle):
 
 
 def row_metrics(test, scores):
-    return metrics(test.depression, scores, test.WTMEC2YR)
+    return metrics(test.depression, scores, test.WTMEC2YR, precision_recall_metric=trapezoidal_auprc)
 
 
 def replicate_factors(test, seed):
@@ -133,8 +134,8 @@ def replicate_auroc(labels, probabilities, factors, inverse):
     return np.asarray(values)
 
 
-def eligible(auc_deltas, ap_delta, lower):
-    return min(auc_deltas) > 0 and np.mean(auc_deltas) >= MIN_GAIN and ap_delta >= 0 and lower > 0
+def eligible(auc_deltas, auprc_delta, lower):
+    return min(auc_deltas) > 0 and np.mean(auc_deltas) >= MIN_GAIN and auprc_delta >= 0 and lower > 0
 
 
 def run(target, raw, phq8, dictionary, out):
@@ -171,22 +172,22 @@ def run(target, raw, phq8, dictionary, out):
     refs = {cycle: row_metrics(tests[cycle], baseline[cycle, model]) for cycle in VALIDATION}
     screen, details = [], []
     for names in CANDIDATES:
-        auc_deltas, ap_deltas, weighted_deltas, rep_deltas = [], [], [], []
+        auc_deltas, auprc_deltas, weighted_deltas, rep_deltas = [], [], [], []
         candidate = "+".join(names)
         for cycle in VALIDATION:
             scores = estimates[cycle, names]
             result = row_metrics(tests[cycle], scores)
             auc_deltas.append(result["auroc"] - refs[cycle]["auroc"])
-            ap_deltas.append(result["auprc"] - refs[cycle]["auprc"])
+            auprc_deltas.append(result["auprc"] - refs[cycle]["auprc"])
             weighted_deltas.append(result["auroc_weighted"] - refs[cycle]["auroc_weighted"])
             rep_deltas.append(replicate_auroc(tests[cycle].depression, scores, *boot[cycle]) - ref_aucs[cycle])
             details.append({"candidate": candidate, "cycle": cycle, **result,
-                            "delta_auroc": auc_deltas[-1], "delta_ap": ap_deltas[-1]})
+                            "delta_auroc": auc_deltas[-1], "delta_auprc": auprc_deltas[-1]})
         lower = np.quantile(np.mean(rep_deltas, axis=0), ALPHA / len(CANDIDATES))
         screen.append({
-            "candidate": candidate, "delta_auroc": np.mean(auc_deltas), "delta_ap": np.mean(ap_deltas),
+            "candidate": candidate, "delta_auroc": np.mean(auc_deltas), "delta_auprc": np.mean(auprc_deltas),
             "delta_auroc_weighted": np.mean(weighted_deltas), "min_cycle_delta_auroc": min(auc_deltas),
-            "adjusted_auroc_lower": lower, "eligible": eligible(auc_deltas, np.mean(ap_deltas), lower),
+            "adjusted_auroc_lower": lower, "eligible": eligible(auc_deltas, np.mean(auprc_deltas), lower),
         })
     ranking = pd.DataFrame(screen).sort_values("delta_auroc", ascending=False, ignore_index=True)
     ranking.to_csv(out / "screen.csv", index=False)
@@ -210,11 +211,11 @@ def run(target, raw, phq8, dictionary, out):
         )
         lower, upper = np.quantile(delta, [ALPHA / 2, 1 - ALPHA / 2])
         auc_delta = result["auroc"] - ref["auroc"]
-        ap_delta = result["auprc"] - ref["auprc"]
-        keep = eligible([auc_delta], ap_delta, lower)
+        auprc_delta = result["auprc"] - ref["auprc"]
+        keep = eligible([auc_delta], auprc_delta, lower)
         retained = chosen if keep else None
         final.append({"model": model, "candidate": chosen, **result, "delta_auroc": auc_delta,
-                      "delta_ap": ap_delta, "auroc_lower": lower, "auroc_upper": upper, "retain": keep})
+                      "delta_auprc": auprc_delta, "auroc_lower": lower, "auroc_upper": upper, "retain": keep})
     final = pd.DataFrame(final)
     final.to_csv(out / "final_test.csv", index=False)
     report = (
