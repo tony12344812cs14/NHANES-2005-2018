@@ -19,10 +19,11 @@ from joblib import Parallel, delayed
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from nhanes.metrics import trapezoidal_auprc
 from nhanes.paths import THREADS, WORK
 
 FEAT = WORK / "features"
@@ -125,7 +126,7 @@ def tune(model, data, train_cycles, dic, grid_, extra_train=None):
     return out, float(np.mean(scores[best]))
 
 
-def metrics(y, p, w, *, precision_recall_metric=average_precision_score):
+def metrics(y, p, w, *, precision_recall_metric=trapezoidal_auprc):
     return {"auroc": roc_auc_score(y, p), "auroc_weighted": roc_auc_score(y, p, sample_weight=w),
             "auprc": precision_recall_metric(y, p), "brier": brier_score_loss(y, p),
             "n": len(y), "prevalence": float(np.mean(y))}
