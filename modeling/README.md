@@ -32,8 +32,12 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 |---|---|---|
 | **AUROC**（主指標） | 隨機挑一個憂鬱者、一個非憂鬱者，模型給憂鬱者較高分數的機率；0.5 = 亂猜、1 = 完美。只看排序，不受機率尺度與盛行率影響 | `roc_auc_score(y, p)` |
 | 加權 AUROC | 同上，但把樣本推回美國人口：每一對人的重要性 = 兩人調查權重相乘 | `roc_auc_score(y, p, sample_weight=WTMEC2YR)` |
-| AUPRC / AP | **AUPRC**：precision–recall 曲線下面積，用梯形法，`precision_recall_curve` 後以 `auc(recall, precision)` 積分（`nhanes/metrics.py` 的 `trapezoidal_auprc`；`nhanes/loco.py` 的 `metrics()` 預設也用它）。**AP**：舊的 Average Precision（`average_precision_score`，階梯加總），和 AUPRC 不能直接比較，現已不再使用。各步驟：Step 1–7 = AUPRC（12/07 由保存的預測重算）；Step 8 沒有報這個指標；Step 9–19 = AUPRC（逐人預測檔已不在，12/07–12/08 重跑後重算，AUROC 與原結果一致）；Step 23–27 = AUPRC。隨機排序的基準約等於陽性比例（約 0.09）。 | AUPRC：`trapezoidal_auprc(y, p)`；AP：`average_precision_score(y, p)` |
+| AUPRC | 以梯形法積分 precision–recall 曲線。隨機排序的基準約等於陽性比例（約 0.09）。 | `trapezoidal_auprc(y, p)` |
 | Brier | 預測機率與實際 0/1 的均方差，越低越好；同時反映區辨力與校準 | `brier_score_loss(y, p)` |
+
+目前報告 AUPRC 的 Step 1–7、9–11、14、17–19、21、23–28 均採梯形法。Step 1–7 和 Step 21 用保存的
+留出預測重算，Step 9–11、14、17–19 以重跑的預測計算。Step 3 的彙總表採梯形法，逐期歷史表另標為 AP。
+AP 使用 `average_precision_score`，依召回率增量加權精確率。
 
 彙總方式：
 
@@ -778,6 +782,7 @@ NHANES LOCO 平均 AUROC（elastic net / XGBoost）：
 沿用 Step 1 的 317 個特徵與七期 LOCO，每期只解釋留出的受試者，共 33,498 人。Elastic Net 使用訓練
 折均值作為 interventional LinearSHAP 背景，將 one-hot 欄及不適用指標的具正負號貢獻加回原始變數。
 XGBoost 使用原生 TreeSHAP。每折檢查預測與 Step 1 一致，並驗證 SHAP 加上基準值可重建模型分數。
+逐折檢查表的梯形 AUPRC 使用保存的 Step 1 留出預測，與 Step 24 配對表採相同分數和算法。
 重要性以各期平均絕對 SHAP 再等權平均，方向圖則彙整各取值的個人 SHAP 平均。
 
 | 特徵 | Elastic Net 排名／平均絕對 SHAP | XGBoost 排名／平均絕對 SHAP |

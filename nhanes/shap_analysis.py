@@ -12,6 +12,7 @@ from scipy import special
 from threadpoolctl import threadpool_limits
 
 from nhanes.loco import FEAT, NOT_FEATURES, fit_logreg, fit_xgb, logreg_matrix, metrics
+from nhanes.metrics import trapezoidal_auprc
 from nhanes.paths import REPORTS, RESULTS
 
 matplotlib.use("Agg")
@@ -95,7 +96,7 @@ def explain_fold(frame, dictionary, cycle, name, params, reference):
     check = {"model": MODELS[name], "cycle": cycle,
              "max_probability_difference": float(np.max(np.abs(probability - expected))),
              "max_additivity_error_log_odds": float(residual),
-             **metrics(test.depression, probability, test.WTMEC2YR)}
+             **metrics(test.depression, expected, test.WTMEC2YR, precision_recall_metric=trapezoidal_auprc)}
     print(f"{MODELS[name]} {cycle}: {len(test):,} explained; AUROC {check['auroc']:.4f}; "
           f"max additivity error {residual:.2g}", flush=True)
     return check, pd.DataFrame(grouped, index=test.index, columns=Xte.columns, dtype=np.float32)
