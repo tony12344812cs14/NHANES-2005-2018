@@ -1125,6 +1125,7 @@ AUROC 提高 0.00174，七期中六期較高（95% 配對區間 [+0.00050, +0.00
 |---|---|
 | **敏感度分析**：Step 4 拿掉和 PHQ-9 概念重疊的特徵 | [七期平均與逐期結果](results/step4_phq_overlap/) |
 | Step 19 KNHANES 代理特徵 | [每位 NHANES 受訪者的 14 個代理分數與代理模型驗證](results/step19_knhanes_proxy/)（只有 NHANES 的人，沒有 KNHANES 個人資料） |
+| Step 3 Dang 2024 特徵表 | [FullData_rm_dl_bt.csv](results/step3_paper1/FullData_rm_dl_bt.csv)（我們復現 Dang 2024 建出的 86 個變數表，36,259 人；step 3、5–8 的 `PAPER1_CSV`） |
 | Step 21 Elastic Net、XGBoost SHAP | [SHAP 圖與彙總表](results/step21_shap/) |
 | Step 22 原始 TabPFN-3.5 SHAP | [SHAP 圖、特徵排名與逐折核對](results/step22_tabpfn_shap/) |
 | Step 23 NHIS 衍生特徵的時間驗證 | [代理特徵篩選](results/step23_nhis_ablation/) |
