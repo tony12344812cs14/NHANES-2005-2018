@@ -105,13 +105,13 @@ def shared_target(target, names):
     return aligned
 
 
-def elastic_net_coefficients(x, labels, c):
-    """Fit a class-balanced elastic net with an unpenalized intercept."""
+def elastic_net_coefficients(x, labels, c, *, class_weight="balanced"):
+    """Fit a weighted elastic net with an unpenalized intercept."""
     n, d = x.shape
     y = np.asarray(labels, dtype=float)
     if set(np.unique(y)) != {0, 1}:
         raise ValueError("The training sample must contain both outcome classes")
-    weight = compute_sample_weight("balanced", y) / n
+    weight = compute_sample_weight(class_weight, y) / n
     l1 = L1_RATIO / (c * n)
     l2 = (1 - L1_RATIO) / (c * n)
 

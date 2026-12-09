@@ -1,0 +1,8 @@
+group,n_features,mean_abs_shap,cycles
+health_function_sleep,22,0.18266107688564856,7
+conditions_and_history,55,0.0799738659322015,7
+demographics_resources,42,0.07232062656074482,7
+diet,95,0.04320013585229284,7
+substance_use_medication,13,0.03084644585607904,7
+body_measures_pressure,41,0.024178625961659973,7
+laboratory,49,0.017831447199895527,7

@@ -1,0 +1,2 @@
+case,test_cycles,baseline_auroc,auroc,delta_auroc,baseline_auroc_weighted,auroc_weighted,delta_auroc_weighted,baseline_auprc,auprc,delta_auprc,auroc_wins,adjusted_lower_auroc,adjusted_upper_auroc
+knhanes_step19_14_proxies,7,0.8779074873652775,0.8776968077901061,-0.00021067957517146535,0.8817172348903635,0.8811792583183371,-0.000537976572026287,0.4913858145905264,0.4901321858157163,-0.001253628774810056,3,-0.0007691481612109705,0.0003650034224051217

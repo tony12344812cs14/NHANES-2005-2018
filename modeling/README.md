@@ -3,6 +3,9 @@
 預測目標：憂鬱（PHQ-9 ≥ 10），資料為 `outputs/features/features_2005_2018.csv.gz`
 （33,498 人 × 317 個特徵，2005–06 到 2017–18 共 7 個 cycle，盛行率 8.9%）。
 
+**主方法是 E2（TabPFN-3.5 Regressor ＋ Elastic Net）。** 在每個 NHANES 留出週期內，分別將兩個模型的分數轉成排名，再等權平均。317 欄七期 LOCO 的平均 AUROC 為 **0.87791**，梯形 AUPRC 為 **0.49139**。
+[Step 31 主結果、外部資料、類別不平衡與 SHAP](results/step31_e2_analyses/README.md) · [Step 24 六種單模型基線](results/step24_tabpfn_317/models_317_summary.csv)
+
 Step 0–20 的 notebook（`stepN_*.ipynb`）內附結果表與圖。最上面的 `RUN = False` 時讀取 `$NHANES_WORK/modeling/` 的執行產物，`RUN = True` 才重新訓練（`QUICK = True` 只跑一折）。多個 step 共用的程式在 `nhanes/loco.py`、`nhanes/paper1.py`、`nhanes/vae.py`、`nhanes/knhanes.py`。用到 paper1 資料表的 step 以 `PAPER1_CSV`、`PAPER1_REPRO` 指定路徑。Step 10、11 以 `KNHANES_DATA` 指定 KNHANES 檔案所在的資料夾。
 
 Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/results/`](results/)。NHIS 與 TabPFN 基線的逐人預測及重跑用輸入位於 `$NHANES_WORK/modeling/`。
@@ -13,14 +16,14 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 |---|---|---|
 | 0 | 用特徵猜 cycle，當作診斷工具（找 bug、找方法改變），不是要壓低的目標 | 完成 |
 | 1 | 切資料：leave-one-cycle-out（主要）、2005–14 訓練 / 2015–18 測試、隨機分層 5-fold（樂觀上限） | LOCO 完成；時間切分、隨機 5-fold 未做 |
-| 2 | 模型：logistic regression（elastic net，基準）、XGBoost（主模型）；再比較 kNN、CatBoost、TabM（step 2）；人口學特徵的參考模型之後再加 | 5 個模型完成；人口學參考模型未做 |
+| 2 | 主方法 E2（TabPFN-3.5 Regressor ＋ Elastic Net），並比較六個純 317 欄模型 | Step 31 七模型主結果，基線出自 Step 24 |
 | 3 | 指標：**AUROC（主指標，10/29 使用者確認）**；輔助 AUPRC、Brier 與校準、固定閾值的敏感度 / 特異度；加權與不加權各報一次 | 已確認 |
-| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 21 完成完整 317 特徵的 Elastic Net / XGBoost SHAP，TabPFN 待做 |
-| 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | step 9、10、11、12 完成；step 13（學習曲線）完成；step 18、19 完成 |
+| 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 31 E2 群組 SHAP，Step 21、22 提供單模型分析 |
+| 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | Step 31 統整 E2 的 NHIS 與 KNHANES 代理欄位實驗 |
 | 6 | 特定族群：懷孕者，一般模型對只用該族群訓練的模型（step 14）、只用前 k 個強特徵（step 15） | step 14、15 完成 |
 | 7 | 表格基礎模型用在其他論文的族群和變數上：Chen 2025（獨居者）、Jin 2025（PFAS）、ShangGuan 2026（少運動者）、Price 2024（穿戴裝置）（step 16） | 完成 |
 | 8 | COVID 後：2005–2018 訓練，測 NHANES 2021 年 8 月 – 2023 年 8 月（step 17） | 完成 |
-| 9 | 類別不平衡和 TabPFN：改上下文組成（欠採樣、過採樣、SMOTE）、事後調整機率和閾值（step 20） | 完成 |
+| 9 | 類別不平衡：比較類別權重、欠採樣、複製過採樣與 SMOTE | Step 31 E2 逐期配對結果，Step 20 提供原始 TabPFN 分類實驗 |
 | 10 | **敏感度分析**：拿掉和 PHQ-9 概念重疊的特徵（睡眠、自評健康、功能受限，共 14 個），AUROC 0.874 → 0.835（[step 4](#1029-step-4拿掉和-phq-9-概念重疊的特徵敏感度分析)，[結果](results/step4_phq_overlap/)） | 完成 |
 
 所有前處理（插補、標準化、特徵選擇）都只在訓練集上 fit。
@@ -763,6 +766,8 @@ NHANES LOCO 平均 AUROC（elastic net / XGBoost）：
 
 ### 11/22 Step 20：類別不平衡和 TabPFN（Dang 2024 的變數、10 折）
 
+[主方法 E2 的類別不平衡實驗](results/step31_e2_analyses/README.md#類別不平衡)
+
 `step20_tabpfn_imbalance.ipynb`，3090 執行（`tabpfn 9.2.0`，預設權重，約 33 分鐘）。陽性只有 8.7%。TabPFN 不用梯度下降訓練，類別權重和加權損失都用不上；能改的是**放進上下文的資料**（方法 1、2）和**輸出怎麼用**（方法 4）。人、變數和 10 折同 step 8。
 
 | 版本 | 上下文 | 10 折 AUROC | − base（95% CI） | 10 折中較高 |
@@ -782,6 +787,8 @@ NHANES LOCO 平均 AUROC（elastic net / XGBoost）：
 
 ### Step 21 留出週期的 SHAP 分析
 
+[主方法 E2 的 SHAP](results/step31_e2_analyses/README.md#e2-群組-shap)
+
 沿用 Step 1 的 317 個特徵與七期 LOCO，每期只解釋留出的受試者，共 33,498 人。Elastic Net 使用訓練
 折均值作為 interventional LinearSHAP 背景，將 one-hot 欄及不適用指標的具正負號貢獻加回原始變數。
 XGBoost 使用原生 TreeSHAP。每折檢查預測與 Step 1 一致，並驗證 SHAP 加上基準值可重建模型分數。
@@ -798,12 +805,14 @@ XGBoost 使用原生 TreeSHAP。每折檢查預測與 Step 1 一致，並驗證 
 
 `SLQ050` 與兩題自評健康在兩個模型的七期都排進前十。睡眠困擾、自評健康差、活動困難較多及有
 混亂或記憶問題時，兩模型的平均 SHAP 都往更高的 PHQ-9 陽性預測分數移動。SHAP 衡量模型歸因，
-相近變數的訊息可能分配到不同欄位。結果對應完整特徵的 NHANES 主分析。
+相近變數的訊息可能分配到不同欄位。以上結果描述兩個單模型在完整 317 欄上的歸因。
 
 設定好 Step 1 預測與參數輸出後，在 repo 根目錄執行 `python -m nhanes.shap_analysis`。結果寫到
 `modeling/results/step21_shap/`，包含重要性及跨週期排名、特徵方向、逐折驗證與兩張圖。
 
 ### Step 22 原始 TabPFN-3.5 Regressor 的 SHAP
+
+[主方法 E2 的 SHAP](results/step31_e2_analyses/README.md#e2-群組-shap)
 
 使用 Step 8 的 `step8_bundle/`（`data.csv.gz`、`columns.json`）、原有十折分折與 `tabpfn==9.2.0`。
 每折沿用原模型的其餘九折作為上下文，抽取留出者做 permutation SHAP。參考列只從該折訓練資料抽樣，
@@ -893,6 +902,8 @@ Elastic Net 0.86946、XGBoost 0.86754。CatBoost 的平均驗證 AUPRC 為 0.486
 
 ### Step 24 完整 317 個 NHANES 特徵的六模型比較
 
+[Step 31 主結果含 E2 與六種單模型](results/step31_e2_analyses/README.md#主結果)
+
 六種模型都使用純 NHANES 的 317 個欄位，在 33,498 位受訪者上做七期 LOCO。每次留出一個完整週期，
 以 PHQ-9 ≥ 10 評估 AUROC、加權 AUROC 和梯形 AUPRC。先算每期指標，再對七期等權平均。
 TabPFN 使用本步驟的結果，其餘五種使用 Step 27 的純 317 欄配對基線。
@@ -931,6 +942,8 @@ TabPFN 的七期 AUROC 都提升，平均差為 **+0.00265**，AUPRC 有六期�
 
 ### Step 25 TabPFN-3.5 加入有氧活動不足代理分數
 
+[主方法 E2 的 NHIS 實驗](results/step31_e2_analyses/README.md#nhis-外部資料)
+
 依 Step 23 的時間驗證結果，選用「有氧活動不足」作為代理欄位。先用 NHIS 2022 的 44 個共同特徵
 訓練 XGBoost，以未達有氧活動建議量（`PA18_02R_A` 為 1 或 2）為目標。再用這個模型為每位
 NHANES 受訪者產生代理分數，加到原本的 317 個特徵。
@@ -956,6 +969,8 @@ AUROC 在三期中的兩期上升，平均差為 +0.00037，AUPRC 平均差為 +
 [−0.00082, +0.00163]。這三期的增益幅度很小。
 
 ### Step 26 有氧活動不足與另一個 NHIS 代理分數的組合
+
+[主方法 E2 的 NHIS 代理組合比較](results/step31_e2_analyses/README.md#nhis-外部資料)
 
 保留 Step 25 已產生的有氧活動不足分數，逐一測試再加入「社交活動參與困難」
 （`SOCSCLPAR_A`，任何程度的困難）或「過去 12 個月因費用延誤就醫」（`MEDDL12M_A`）。
@@ -1071,6 +1086,8 @@ kNN 的 AUROC 和 AUPRC 在七期都提升。CatBoost 的 AUROC 增益較小，�
 
 ### 12/08 Step 30：TabPFN ＋ elastic net 集成（自己的方法，兩種設定用同一組模型）
 
+[Step 31 主結果與全部 E2 分析](results/step31_e2_analyses/README.md)
+
 `step30_tabpfn_ensemble.ipynb`。不重新訓練，把已保存的留出預測合起來：兩個模型的分數先在測試折（Protocol A）或測試 cycle（Protocol B）內轉成排名，再等權平均。
 
 - **E2**：TabPFN-3.5 迴歸器（PHQ-9 總分）＋ elastic net（使用者選定）
@@ -1088,6 +1105,16 @@ AUPRC：A 的 TabPFN 0.329、E2 0.322；B 的 TabPFN 0.487、E2 0.491。B 的加
 - **原因**：86 個變數時 TabPFN 比 elastic net 高 0.012，平均只會稀釋；317 個特徵時差距只有 0.003，elastic net 錯在不同的人身上，平均有一點幫助。
 - 只用 CPU，不到 1 分鐘。
 
+### Step 31 主方法 E2 的結果與分析
+
+**TabPFN-3.5 Regressor ＋ Elastic Net（E2）**在 317 欄、33,498 人的七期 LOCO 平均 AUROC 為
+**0.87791**、加權 AUROC **0.88172**、梯形 AUPRC **0.49139**。相較單用 TabPFN，E2 的平均
+AUROC 提高 0.00174，七期中六期較高（95% 配對區間 [+0.00050, +0.00302]）。
+
+[Step 31 完整報告](results/step31_e2_analyses/README.md) · [七模型主結果](results/step31_e2_analyses/main_summary.csv)
+· [NHIS](results/step31_e2_analyses/README.md#nhis-外部資料) · [KNHANES](results/step31_e2_analyses/README.md#knhanes-外部資料)
+· [類別不平衡](results/step31_e2_analyses/README.md#類別不平衡) · [群組 SHAP](results/step31_e2_analyses/README.md#e2-群組-shap)
+
 ### 結果檔案索引
 
 | 實驗 | 彙總與逐期結果 |
@@ -1103,3 +1130,4 @@ AUPRC：A 的 TabPFN 0.329、E2 0.322；B 的 TabPFN 0.487、E2 0.491。B 的加
 | Step 27 五種模型的有氧代理分數比較 | [七期配對結果](results/step27_aerobic_models/) |
 | Step 28 BRFSS 代理分數逐一加入 | [七期配對結果與代理模型驗證](results/step28_brfss_proxies/) |
 | Step 30 TabPFN ＋ elastic net 集成（兩種設定） | [彙總與逐折 / 逐期結果](results/step30_tabpfn_ensemble/) |
+| **Step 31 主方法 E2** | [主結果、外部資料、類別不平衡、SHAP](results/step31_e2_analyses/README.md) |
