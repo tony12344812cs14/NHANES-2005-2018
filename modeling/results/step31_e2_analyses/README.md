@@ -3,6 +3,27 @@
 主方法 **TabPFN-EN Rank Ensemble**（簡稱 **TabPFN-EN**）將 **TabPFN-3.5 Regressor** 的 PHQ-9 總分預測，與 **Elastic Net** 的 PHQ-9 ≥ 10
 分類分數在每個測試週期內分別轉成排名，再以相同權重平均。並列分數取平均名次。
 
+## 317 欄與 paper1 86 欄的七期比較
+
+沿用 Step 3 的 paper1 特徵編碼，比較 TabPFN-EN 使用我們的 317 欄及 paper1 的 86 欄時的表現。
+兩組使用相同的 **33,498 位 NHANES 受訪者**、PHQ-9 ≥ 10 標記與七個 LOCO 留出週期。每次用
+其餘六期訓練模型，並沿用相同的集成方式。317 欄結果取自主結果逐期表，86 欄結果用
+Step 3 的特徵表重跑。[Step 3 的 86 欄資料](../step3_paper1/FullData_rm_dl_bt.csv)
+
+| 測試週期 | 我們的 317 欄 AUROC | paper1 的 86 欄 AUROC | 差值（317 − 86） |
+|---|---:|---:|---:|
+| 2005–06 | 0.89707 | 0.80333 | +0.09374 |
+| 2007–08 | 0.88258 | 0.81002 | +0.07256 |
+| 2009–10 | 0.87016 | 0.79039 | +0.07976 |
+| 2011–12 | 0.87393 | 0.82353 | +0.05040 |
+| 2013–14 | 0.87170 | 0.79418 | +0.07752 |
+| 2015–16 | 0.88206 | 0.80027 | +0.08179 |
+| 2017–18 | 0.86786 | 0.78524 | +0.08262 |
+| **七期平均** | **0.87791** | **0.80100** | **+0.07691** |
+
+317 欄在 7/7 期的 AUROC 較高，平均差為 **+0.07691**。差值以未四捨五入的分數計算。
+[逐期比較 CSV](feature_set_loco.csv) · [317 欄逐期來源](main_folds.csv)
+
 ## 主結果
 
 317 個 NHANES 特徵、33,498 人、七期 LOCO。每次留出一個完整 NHANES 週期，計算該期
@@ -147,6 +168,7 @@ TabPFN-3.5 權重及 `tabpfn==9.2.0`。
 ```bash
 python -m nhanes.e2_analysis logistic-loco
 python -m nhanes.e2_analysis main-results
+python -m nhanes.e2_feature_loco --paper1-csv modeling/results/step3_paper1/FullData_rm_dl_bt.csv
 python -m nhanes.e2_analysis external-loco
 python -m nhanes.e2_analysis imbalance
 python -m nhanes.e2_analysis imbalance-both
