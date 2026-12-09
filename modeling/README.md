@@ -1093,6 +1093,7 @@ AUPRC：A 的 TabPFN 0.329、E2 0.322；B 的 TabPFN 0.487、E2 0.491。B 的加
 | 實驗 | 彙總與逐期結果 |
 |---|---|
 | **敏感度分析**：Step 4 拿掉和 PHQ-9 概念重疊的特徵 | [七期平均與逐期結果](results/step4_phq_overlap/) |
+| Step 19 KNHANES 代理特徵 | [每位 NHANES 受訪者的 14 個代理分數與代理模型驗證](results/step19_knhanes_proxy/)（只有 NHANES 的人，沒有 KNHANES 個人資料） |
 | Step 21 Elastic Net、XGBoost SHAP | [SHAP 圖與彙總表](results/step21_shap/) |
 | Step 22 原始 TabPFN-3.5 SHAP | [SHAP 圖、特徵排名與逐折核對](results/step22_tabpfn_shap/) |
 | Step 23 NHIS 衍生特徵的時間驗證 | [代理特徵篩選](results/step23_nhis_ablation/) |
