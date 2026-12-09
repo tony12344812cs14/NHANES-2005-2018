@@ -1,7 +1,29 @@
 # Step 31 主方法 TabPFN-EN 的結果與分析
 
-主方法 **TabPFN-EN Rank Ensemble**（簡稱 **TabPFN-EN**）將 **TabPFN-3.5 Regressor** 的 PHQ-9 總分預測，與 **Elastic Net** 的 PHQ-9 ≥ 10
-分類分數在每個測試週期內分別轉成排名，再以相同權重平均。並列分數取平均名次。
+## TabPFN-EN 方法論
+
+**TabPFN-EN Rank Ensemble** 將 PHQ-9 症狀嚴重度迴歸與陽性分類結合，用 NHANES 的健康檢查、
+問卷及生活型態特徵預測 **PHQ-9 ≥ 10**。PHQ-9 九題用於建立兩個分支的訓練目標與評估標記。
+
+1. **切分資料。** 主分析使用 33,498 位受訪者與 317 個特徵。以七期留一週期交叉驗證
+   （leave-one-cycle-out, LOCO），每次以六期建立兩個模型的訓練資料，再預測留出的一期。
+2. **TabPFN-3.5 Regressor。** 沿用預訓練權重，以訓練折的特徵與 **PHQ-9 總分（0–27）**作為
+   上下文。以每位受訪者的預測分布平均值作為分數，保留訓練目標中的嚴重度資訊。
+   [TabPFN 實作](../../../nhanes/tabpfn_loco.py)
+3. **Elastic Net。** 以 **PHQ-9 ≥ 10** 為二元訓練目標，使用 L1 與 L2 混合正則化
+   （`C=0.01`、`l1_ratio=0.5`）及平衡類別權重。數值插補、標準化及類別的 one-hot 編碼均在
+   訓練折擬合，再套用到留出折。模型輸出陽性分數。[Elastic Net 與集成實作](../../../nhanes/e2_analysis.py)
+4. **等權排名集成。** 在同一留出折內，將兩個分支的分數各自由低到高排名，並列取平均名次。
+   每位受訪者的最終分數是兩個名次的平均。轉成排名使兩個不同尺度的分數可以等權結合，
+   最終分數表示受訪者在該折的相對排序。[Step 30 集成程式](../../step30_tabpfn_ensemble.ipynb)
+
+$$
+s_i = \frac{r_{\mathrm{TabPFN},i} + r_{\mathrm{Elastic\ Net},i}}{2}
+$$
+
+主分析以留出週期的最終分數與 PHQ-9 ≥ 10 標記計算 AUROC、以 NHANES 檢查權重計算的加權 AUROC，
+及梯形 AUPRC，再將七期指標等權平均。文獻對照沿用相同的排名集成，在 paper1 的 86 欄分層十折中
+按折計算分數。
 
 ## 317 欄與 paper1 86 欄的七期比較
 
