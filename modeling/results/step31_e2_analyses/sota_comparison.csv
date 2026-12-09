@@ -1,4 +1,3 @@
 model,auroc,auprc,evaluation,delta_auroc_vs_dang
 TabPFN-EN,0.7957613707188046,0.3218754366194288,"Protocol A, 86 features, stratified 10-fold",0.0027613707188045566
-TabPFN-3.5 Regressor,0.7987273195090662,0.3286827748931171,"Protocol A, 86 features, stratified 10-fold",0.005727319509066131
 Dang et al. (2024) Logistic Regression,0.793,,"Published NHANES 10-fold, Supplementary Table 9",0.0

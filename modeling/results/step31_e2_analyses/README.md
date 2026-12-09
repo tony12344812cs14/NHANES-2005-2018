@@ -16,11 +16,14 @@ AUROC、依 NHANES 檢查權重計算的加權 AUROC，以及用梯形法計算�
 | CatBoost | 0.87252 | 0.87713 | 0.48194 |
 | XGBoost | 0.87107 | 0.87530 | 0.48035 |
 | TabM | 0.87053 | 0.87453 | 0.47843 |
+| Logistic Regression | 0.86182 | 0.86530 | 0.46252 |
 | kNN | 0.80166 | 0.80171 | 0.35129 |
 
-TabPFN-EN 的結果取自 Step 30 Protocol B。六種單模型取自 Step 24 的比較表。TabPFN-EN 相對於單用 TabPFN 的
-平均 AUROC 提升 **0.00174**（七期中六期較高，PSU 配對 bootstrap 95% CI [+0.00050, +0.00302]）。
-[七模型總表](main_summary.csv) · [TabPFN-EN 與 TabPFN 逐期結果](main_folds.csv) · [Step 30 配對比較](../step30_tabpfn_ensemble/protocol_b_summary.csv)
+TabPFN-EN 的結果取自 Step 30 Protocol B。六種既有單模型取自 Step 24。Logistic Regression 使用 L2 正則化
+（`C=1.0`）、`newton-cholesky` 求解器及平衡類別權重。每折沿用 Elastic Net 的編碼、插補和標準化程序，
+並在訓練折擬合前處理。TabPFN-EN 相對於單用 TabPFN 的平均 AUROC 提升 **0.00174**（七期中六期較高，
+PSU 配對 bootstrap 95% CI [+0.00050, +0.00302]）。
+[八模型總表](main_summary.csv) · [TabPFN-EN、TabPFN 與 Logistic Regression 逐期結果](main_folds.csv) · [Step 30 配對比較](../step30_tabpfn_ensemble/protocol_b_summary.csv)
 
 ## 與專案指定的 SOTA 比較
 
@@ -32,12 +35,9 @@ AUROC **0.793**（95% CI [0.785, 0.800]）。專案在 Protocol A 使用復現�
 |---|---:|---:|---:|
 | Dang et al. (2024) Logistic Regression | 0.793 | — | — |
 | **TabPFN-EN** | **0.79576** | **0.32188** | **+0.00276** |
-| TabPFN-3.5 Regressor | 0.79873 | 0.32868 | +0.00573 |
 
 TabPFN-EN 的 AUROC 點估計比文獻高 **0.00276**，落在文獻報告的區間內。文獻分數屬於獨立報告的點估計，
-可做數值對照，配對顯著性需以相同留出者的逐人預測另行檢驗。專案的兩個模型用同一組折，TabPFN-EN
-相對單用 TabPFN 的配對 AUROC 差為 −0.00297（95% CI [−0.00463, −0.00144]）。317 欄七期 LOCO
-屬於 Protocol B，主結果見上表。[文獻比較總表](sota_comparison.csv) · [Protocol A 逐折分數](../step30_tabpfn_ensemble/protocol_a_folds.csv)
+可做數值對照，配對顯著性需以相同留出者的逐人預測另行檢驗。[文獻比較總表](sota_comparison.csv)
 
 ## 分析對照
 
@@ -66,22 +66,21 @@ TabPFN-EN 的兩個分支，兩個分支都加入相同的代理欄位，並對�
 | 純 NHANES TabPFN-EN | 317 | 0.877907 | 0.881717 | 0.491386 | — | — | — |
 | 單加 NHIS 有氧活動不足 | 318 | 0.878018 | 0.881473 | 0.491920 | +0.000111 | +0.000534 | 4/7 |
 | 單加 KNHANES 不吃早餐 | 318 | 0.878016 | 0.881556 | 0.492218 | +0.000109 | +0.000833 | 5/7 |
-| 加入全套 KNHANES 代理欄位 | 331 | 0.877697 | 0.881179 | 0.490132 | −0.000211 | −0.001254 | 3/7 |
+| 同時加入 NHIS 有氧活動不足與 KNHANES 不吃早餐 | 319 | 0.878112 | 0.881238 | 0.491694 | +0.000205 | +0.000309 | 4/7 |
 
-兩個單欄方案的平均 AUROC 和梯形 AUPRC 都微升，加權 AUROC 都下降。
-以分層 PSU 配對 bootstrap 3,000 次估計 ΔAUROC，對兩個單欄候選做 Bonferroni 校正。NHIS 的校正後
-95% 區間為 [−0.000235, +0.000452]，KNHANES 為 [−0.000216, +0.000444]。全套 KNHANES 欄位
-原先單獨評估的 95% 區間為 [−0.000769, +0.000365]。三個區間都涵蓋零。
+雙欄方案的平均 AUROC 在三種外部資料設定中最高，梯形 AUPRC 低於兩個單欄方案。相對純 317 欄，
+雙欄方案的加權 AUROC 下降 0.000479。以分層 PSU 配對 bootstrap 3,000 次估計 ΔAUROC，並對三種
+外部資料設定做 Bonferroni 校正。NHIS 單欄、KNHANES 單欄和雙欄的校正後 95% 區間分別為
+[−0.000253, +0.000474]、[−0.000228, +0.000459] 和 [−0.000311, +0.000749]，三個區間都涵蓋零。
+[外部資料七期總表](external_loco_summary.csv) · [逐期配對結果](external_loco_folds.csv)
 
 NHIS 有氧活動不足（`insufficient_aerobic_activity`）來自 2022 年成人調查，代理模型使用 44 個共同欄位。
-KNHANES 不吃早餐（`kr_breakfast_skip`）和全套 14 個代理欄位沿用 Step 19，代理模型使用 KNHANES
+KNHANES 不吃早餐（`kr_breakfast_skip`）沿用 Step 19，代理模型使用 KNHANES
 2014、2016 與 NHANES 的 114 個共同欄位。兩個單欄候選均從前期實驗選出，七期結果提供同協定的回溯比較。
 [NHIS 候選篩選](../step23_nhis_ablation/) · [KNHANES 候選篩選](knhanes_screen/development_summary.csv) · [KNHANES 代理模型](../step19_knhanes_proxy/)
 
 前期 NHIS 的三期 TabPFN 預測逐人一致。七期 Elastic Net 在同一執行環境重擬合，先前三期使用的 NumPy
 版本不同，AUROC 和 AUPRC 的最大絕對差分別為 0.0000011 和 0.0000062。
-[單欄七期總表](external_single_loco_summary.csv) · [單欄逐期結果](external_single_loco_folds.csv)
-· [KNHANES 全 14 欄總表](knhanes_summary.csv) · [全 14 欄逐期結果](knhanes_folds.csv)
 
 ## 類別不平衡
 
@@ -122,9 +121,9 @@ Bonferroni 校正，報告 AUROC 差值區間。
 TabPFN-3.5 權重及 `tabpfn==9.2.0`。
 
 ```bash
+python -m nhanes.e2_analysis logistic-loco
 python -m nhanes.e2_analysis main-results
 python -m nhanes.e2_analysis external-loco
-python -m nhanes.e2_analysis knhanes
 python -m nhanes.e2_analysis imbalance
 python -m nhanes.e2_analysis imbalance-both
 python -m nhanes.e2_shap

@@ -1,6 +1,7 @@
 """Paired analyses of the TabPFN-EN Rank Ensemble."""
 
 import argparse
+from hashlib import sha256
 from importlib.metadata import version
 import json
 from pathlib import Path
@@ -21,6 +22,7 @@ from nhanes.tabpfn_nhis_proxies import EXTRA_PROXIES
 
 OUTPUT = REPORTS / "step31_e2_analyses"
 MODEL_NAME = "TabPFN-EN"
+LOGISTIC_NAME = "Logistic Regression"
 METRICS = ("auroc", "auroc_weighted", "auprc")
 KNHANES_PROXIES = (
     "kr_eq_mobility", "kr_eq_selfcare", "kr_eq_activity", "kr_eq_pain", "kr_bedridden", "kr_bed_days",
@@ -136,16 +138,23 @@ def main_results(out):
     ensemble = summary.loc[[MODEL_NAME], list(METRICS)].reset_index()
     ensemble["n_test_cycles"] = folds.loc[folds.model.eq(MODEL_NAME), "cycle"].nunique()
     ensemble["source_step"] = 30
-    combined = pd.concat([ensemble, baselines], ignore_index=True)[baselines.columns]
     folds["model"] = folds.model.replace({"tabpfn": "TabPFN-3.5 Regressor"})
+    logistic_path = out / "logistic_folds.csv"
+    logistic = pd.read_csv(logistic_path if logistic_path.is_file() else OUTPUT / logistic_path.name)
+    reference = folds.loc[folds.model.eq(MODEL_NAME), ["cycle", "n"]]
+    pd.testing.assert_frame_equal(logistic[["cycle", "n"]].reset_index(drop=True), reference.reset_index(drop=True))
+    logistic_summary = logistic.groupby("model", as_index=False).agg(
+        n_test_cycles=("cycle", "nunique"), **{name: (name, "mean") for name in METRICS},
+    ).assign(source_step=31)
+    combined = pd.concat([ensemble, baselines, logistic_summary], ignore_index=True)[baselines.columns]
+    combined = combined.sort_values("auroc", ascending=False, kind="stable")
+    folds = pd.concat([folds, logistic], ignore_index=True).sort_values("cycle", kind="stable")
     out.mkdir(parents=True, exist_ok=True)
     write_csv(combined, out / "main_summary.csv")
     write_csv(folds, out / "main_folds.csv")
 
     replication = pd.read_csv(protocol / "protocol_a_summary.csv").set_index("model")
-    comparison = replication.loc[[MODEL_NAME, "tabpfn"], ["auroc", "auprc"]].rename(
-        index={"tabpfn": "TabPFN-3.5 Regressor"},
-    )
+    comparison = replication.loc[[MODEL_NAME], ["auroc", "auprc"]].copy()
     comparison["evaluation"] = "Protocol A, 86 features, stratified 10-fold"
     # Dang et al. (2024), Supplementary Table 9, unmitigated logistic regression.
     comparison.loc["Dang et al. (2024) Logistic Regression", ["auroc", "evaluation"]] = [
@@ -153,6 +162,33 @@ def main_results(out):
     ]
     comparison["delta_auroc_vs_dang"] = comparison.auroc - 0.793
     write_csv(comparison.reset_index(), out / "sota_comparison.csv")
+
+
+def logistic_loco(data, features, dictionary, cycles, out):
+    from sklearn.linear_model import LogisticRegression
+
+    from nhanes.loco import logreg_matrix
+
+    rows = []
+    cache = RESULTS / "step31_e2_analyses" / "logistic_loco"
+    cache.mkdir(parents=True, exist_ok=True)
+    with threadpool_limits(limits=1):
+        for cycle in sorted(cycles):
+            train, test = data.loc[data.cycle.ne(cycle)], data.loc[data.cycle.eq(cycle)]
+            a, b = logreg_matrix(train[features], test[features], dictionary)
+            model = LogisticRegression(penalty="l2", C=1.0, solver="newton-cholesky", class_weight="balanced",
+                                       max_iter=100, tol=1e-6).fit(a, train.depression)
+            if model.n_iter_.max() >= model.max_iter:
+                raise RuntimeError(f"Logistic Regression did not converge in {cycle}")
+            prediction = test[IDENTITY].assign(score=model.predict_proba(b)[:, 1])
+            write_csv(prediction, cache / f"fold_{cycle}.csv.gz")
+            scores = fold_metrics(prediction, include_regression=False)
+            rows.append({"cycle": cycle, "model": LOGISTIC_NAME, "n": scores["n"],
+                         **{key: scores[key] for key in METRICS}})
+            print(f"{cycle} Logistic Regression: AUROC {scores['auroc']:.5f}, AUPRC {scores['auprc']:.5f}", flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    write_csv(pd.DataFrame(rows), out / "logistic_folds.csv")
+    main_results(out)
 
 
 def external(data, features, dictionary, cycles, out):
@@ -244,7 +280,7 @@ def load_knhanes_proxies(data, path):
 
 
 def external_loco(data, features, categorical, dictionary, cycles, out, args):
-    """Compare one fixed proxy per survey against the full-feature ensemble baseline."""
+    """Compare the fixed external proxies individually and together under LOCO."""
     nhis = RESULTS / "step25_tabpfn_nhis"
     nhis_path = nhis / "inputs/target.csv"
     nhis_scores = pd.read_csv(nhis_path)
@@ -258,6 +294,12 @@ def external_loco(data, features, categorical, dictionary, cycles, out, args):
     knhanes_digest = fingerprint(args.knhanes_proxies)
     output = RESULTS / "step31_e2_analyses"
     breakfast = "kr_breakfast_skip"
+    joint_digest = sha256(f"{nhis_digest}:{knhanes_digest}".encode()).hexdigest()
+    cases = (
+        ((PROXY,), nhis_digest, "external_single_loco"),
+        ((breakfast,), knhanes_digest, "external_single_loco"),
+        ((PROXY, breakfast), joint_digest, "external_joint_loco"),
+    )
     # In the latest cycle, forward validation and LOCO have identical training rows.
     confirmation = output / "knhanes_screen_forward" / knhanes_digest / breakfast
     records = []
@@ -265,17 +307,20 @@ def external_loco(data, features, categorical, dictionary, cycles, out, args):
         train, test = data.loc[data.cycle.ne(cycle)], data.loc[data.cycle.eq(cycle)]
         tabpfn, elastic, source = baseline_scores(test, cycle)
         filename = f"fold_{cycle}.csv.gz"
-        for name, digest in ((PROXY, nhis_digest), (breakfast, knhanes_digest)):
-            path = output / "external_single_loco" / name / digest / filename
+        for columns, digest, cache in cases:
+            name = "+".join(columns)
+            path = output / cache / name / digest / filename
             if not path.is_file():
-                saved = nhis / PROXY / filename if name == PROXY else confirmation / filename
-                if saved.is_file() and (name == PROXY or cycle == data.cycle.max()):
-                    score = load_predictions(saved, test).score.to_numpy()
+                saved = {PROXY: nhis / PROXY / filename}
+                if cycle == data.cycle.max():
+                    saved[breakfast] = confirmation / filename
+                if name in saved and saved[name].is_file():
+                    score = load_predictions(saved[name], test).score.to_numpy()
                 else:
                     print(f"{cycle} {name}: fitting TabPFN on {len(train):,} observations", flush=True)
-                    score = tabpfn_prediction(train, test, features + [name], categorical,
+                    score = tabpfn_prediction(train, test, features + list(columns), categorical,
                                               args.checkpoint, args.device, args.batch_size)
-                adjusted = fit_elastic(train, test, features, dictionary, extra=(name,))
+                adjusted = fit_elastic(train, test, features, dictionary, extra=columns)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_csv(test[IDENTITY].assign(score=score, elastic=adjusted), path)
             # Preserve ranking ties when reading the serialized branch predictions.
@@ -286,7 +331,7 @@ def external_loco(data, features, categorical, dictionary, cycles, out, args):
             after = fold_metrics(test.assign(score=score), include_regression=False)
             print(f"{cycle} {name}: ΔAUROC {after['auroc'] - before['auroc']:+.5f}, "
                   f"ΔAUPRC {after['auprc'] - before['auprc']:+.5f}", flush=True)
-    save_comparisons(records, out, "external_single_loco")
+    save_comparisons(records, out, "external_loco")
 
 
 def knhanes(data, features, categorical, dictionary, cycles, out, args):
@@ -335,7 +380,7 @@ def imbalance_both(data, features, categorical, dictionary, cycles, out, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("analysis", choices=("main-results", "external", "external-loco", "knhanes", "imbalance", "imbalance-both"))
+    parser.add_argument("analysis", choices=("main-results", "logistic-loco", "external", "external-loco", "knhanes", "imbalance", "imbalance-both"))
     parser.add_argument("--out", type=Path, default=OUTPUT)
     parser.add_argument("--cycles", nargs="+")
     parser.add_argument("--resampling", nargs="+", choices=("under25", "over25"), default=("under25", "over25"))
@@ -349,10 +394,15 @@ def main():
         return
     data, features, categorical, inputs = load_cohort(WORK / "features")
     dictionary = pd.read_csv(inputs[1]).set_index("column").type.to_dict()
-    cycles = args.cycles or (sorted(data.cycle.unique()) if args.analysis in ("imbalance", "knhanes", "external-loco") else PILOT_CYCLES)
-    if set(cycles) - set(data.cycle.unique()) or len(cycles) != len(set(cycles)):
+    all_cycles = sorted(data.cycle.unique())
+    cycles = args.cycles or (all_cycles if args.analysis in ("logistic-loco", "imbalance", "knhanes", "external-loco") else PILOT_CYCLES)
+    if set(cycles) - set(all_cycles) or len(cycles) != len(set(cycles)):
         parser.error("Use distinct NHANES cycles")
-    if args.analysis == "external":
+    if args.analysis == "logistic-loco":
+        if sorted(cycles) != all_cycles:
+            parser.error("The main results require all seven Logistic Regression test cycles")
+        logistic_loco(data, features, dictionary, cycles, args.out)
+    elif args.analysis == "external":
         external(data, features, dictionary, cycles, args.out)
     elif args.analysis == "imbalance":
         imbalance(data, features, dictionary, cycles, args.out)

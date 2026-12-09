@@ -16,7 +16,7 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 |---|---|---|
 | 0 | 用特徵猜 cycle，當作診斷工具（找 bug、找方法改變），不是要壓低的目標 | 完成 |
 | 1 | 切資料：leave-one-cycle-out（主要）、2005–14 訓練 / 2015–18 測試、隨機分層 5-fold（樂觀上限） | LOCO 完成；時間切分、隨機 5-fold 未做 |
-| 2 | 主方法 TabPFN-EN（TabPFN-3.5 Regressor ＋ Elastic Net），並比較六個純 317 欄模型 | Step 31 七模型主結果，基線出自 Step 24 |
+| 2 | 主方法 TabPFN-EN（TabPFN-3.5 Regressor ＋ Elastic Net），並比較七個純 317 欄單模型 | Step 31 八模型主結果，包含 Step 24 六種單模型及 Logistic Regression |
 | 3 | 指標：**AUROC（主指標，10/29 使用者確認）**；輔助 AUPRC、Brier 與校準、固定閾值的敏感度 / 特異度；加權與不加權各報一次 | 已確認 |
 | 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 31 TabPFN-EN 群組 SHAP，Step 21、22 提供單模型分析 |
 | 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | Step 31 統整 TabPFN-EN 的 NHIS 與 KNHANES 代理欄位實驗 |
@@ -902,7 +902,7 @@ Elastic Net 0.86946、XGBoost 0.86754。CatBoost 的平均驗證 AUPRC 為 0.486
 
 ### Step 24 完整 317 個 NHANES 特徵的六模型比較
 
-[Step 31 主結果含 TabPFN-EN 與六種單模型](results/step31_e2_analyses/README.md#主結果)
+[Step 31 主結果含 TabPFN-EN 與七種單模型](results/step31_e2_analyses/README.md#主結果)
 
 六種模型都使用純 NHANES 的 317 個欄位，在 33,498 位受訪者上做七期 LOCO。每次留出一個完整週期，
 以 PHQ-9 ≥ 10 評估 AUROC、加權 AUROC 和梯形 AUPRC。先算每期指標，再對七期等權平均。
@@ -1111,7 +1111,7 @@ AUPRC：A 的 TabPFN 0.329、TabPFN-EN 0.322；B 的 TabPFN 0.487、TabPFN-EN 0.
 **0.87791**、加權 AUROC **0.88172**、梯形 AUPRC **0.49139**。相較單用 TabPFN，TabPFN-EN 的平均
 AUROC 提高 0.00174，七期中六期較高（95% 配對區間 [+0.00050, +0.00302]）。
 
-[Step 31 完整報告](results/step31_e2_analyses/README.md) · [七模型主結果](results/step31_e2_analyses/main_summary.csv)
+[Step 31 完整報告](results/step31_e2_analyses/README.md) · [八模型主結果](results/step31_e2_analyses/main_summary.csv)
 · [與 Dang 等人的 SOTA 比較](results/step31_e2_analyses/README.md#與專案指定的-sota-比較)
 · [NHIS 與 KNHANES 七期比較](results/step31_e2_analyses/README.md#外部資料的七期-loco)
 · [類別不平衡](results/step31_e2_analyses/README.md#類別不平衡) · [群組 SHAP](results/step31_e2_analyses/README.md#tabpfn-en-群組-shap)
