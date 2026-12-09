@@ -199,7 +199,9 @@ AP 使用 `average_precision_score`，依召回率增量加權精確率。
   其中自評健康、功能受限、睡眠困擾和 PHQ-9 量的東西部分重疊（不是由 PHQ-9 衍生，所以不算洩漏），寫論文時要說明。
 - elastic net 每折都選 C = 0.1、l1_ratio = 1（純 LASSO），saga 在 max_iter = 300 時部分組合有收斂警告，與 step 1 設定相同。
 
-### 10/29 Step 4：拿掉和 PHQ-9 概念重疊的特徵
+### 10/29 Step 4：拿掉和 PHQ-9 概念重疊的特徵（敏感度分析）
+
+彙總表：[results/step4_phq_overlap/](results/step4_phq_overlap/)（`summary.csv` 七期平均、`by_cycle.csv` 逐期）。
 
 `step4_phq_overlap.ipynb`。問題：AUROC 有多少來自「問了和 PHQ-9 相近的東西」？這些特徵都不是由 PHQ-9 衍生，不算洩漏。
 同樣的人、切法與網格，分三組拿掉：
@@ -1089,6 +1091,7 @@ AUPRC：A 的 TabPFN 0.329、E2 0.322；B 的 TabPFN 0.487、E2 0.491。B 的加
 
 | 實驗 | 彙總與逐期結果 |
 |---|---|
+| **敏感度分析**：Step 4 拿掉和 PHQ-9 概念重疊的特徵 | [七期平均與逐期結果](results/step4_phq_overlap/) |
 | Step 21 Elastic Net、XGBoost SHAP | [SHAP 圖與彙總表](results/step21_shap/) |
 | Step 22 原始 TabPFN-3.5 SHAP | [SHAP 圖、特徵排名與逐折核對](results/step22_tabpfn_shap/) |
 | Step 23 NHIS 衍生特徵的時間驗證 | [代理特徵篩選](results/step23_nhis_ablation/) |
