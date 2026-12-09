@@ -1,0 +1,2 @@
+selection_data,n_cycles,n,n_positive,target_sensitivity,threshold_percentile,selection_sensitivity,selection_specificity,selection_screen_positive_rate
+pooled_seven_cycle_oof,7,33498,2970,0.8,0.7392761394101877,0.8,0.7915683962264151,0.26088124664159057
