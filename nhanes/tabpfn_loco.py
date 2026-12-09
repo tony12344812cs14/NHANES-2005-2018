@@ -130,8 +130,8 @@ def check_run_settings(out, inputs, checkpoint, device):
     manifest.write_text(json.dumps(settings, indent=2) + "\n")
 
 
-def load_predictions(path, test):
-    predictions = pd.read_csv(path)
+def load_predictions(path, test, *, float_precision=None):
+    predictions = pd.read_csv(path, float_precision=float_precision)
     if list(predictions.SEQN) != list(test.SEQN) or not np.isfinite(predictions.score).all():
         raise ValueError(f"Saved predictions do not match the held-out participants in {path}")
     for column in ("cycle", "PHQ9", "depression"):

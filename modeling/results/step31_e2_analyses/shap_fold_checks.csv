@@ -1,4 +1,4 @@
-cycle,n_explained,n_backgrounds,elastic_reference,max_e2_percentile_difference,max_additivity_error,rank_agreement_between_background_blocks
+cycle,n_explained,n_backgrounds,elastic_reference,max_rank_percentile_difference,max_additivity_error,rank_agreement_between_background_blocks
 2005-06,16,4,Step 27,0.000503144654088,1.1102230246251563e-16,0.9642857142857144
 2007-08,16,4,Step 27,0.0002938871473354,1.1102230246251563e-16,0.8571428571428573
 2009-10,16,4,Step 27,0.0001914975105323,1.1102230246251563e-16,0.9642857142857144

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-from nhanes.e2_analysis import OUTPUT, baseline_scores, check_tabpfn_baseline, fit_elastic, ranks, tabpfn_prediction
+from nhanes.e2_analysis import MODEL_NAME, OUTPUT, baseline_scores, check_tabpfn_baseline, fit_elastic, ranks, tabpfn_prediction
 from nhanes.paths import DATA, WORK
 from nhanes.tabpfn_loco import CHECKPOINT, SEED, load_cohort, write_csv
 
@@ -111,11 +111,11 @@ def explain(data, features, categorical, dictionary, cycle, args):
     # Refit/checkpoint and dtype differences may shift a held-out rank slightly.
     drift = float(np.max(np.abs(prediction - saved)))
     if drift > 0.01:
-        raise ValueError(f"E2 explanation fails held-out score check in {cycle} (max percentile error {drift:.4g})")
+        raise ValueError(f"{MODEL_NAME} explanation fails held-out score check in {cycle} (max percentile error {drift:.4g})")
     block_ranks = [np.abs(part.mean(axis=0)).mean(axis=0) for part in np.array_split(effects, 2, axis=0)]
     consistency = float(spearmanr(*block_ranks).statistic)
     checks = {"cycle": cycle, "n_explained": len(samples), "n_backgrounds": len(backgrounds),
-              "elastic_reference": source, "max_e2_percentile_difference": drift,
+              "elastic_reference": source, "max_rank_percentile_difference": drift,
               "max_additivity_error": float(np.max(np.abs(base + contribution.sum(axis=1) - prediction))),
               "rank_agreement_between_background_blocks": consistency}
     importance = pd.DataFrame({"cycle": cycle, "group": list(MODULE_GROUPS),
@@ -154,7 +154,7 @@ def plot_importance(folds, report, out):
                color="#193548", alpha=0.65, s=20, label="Held-out cycle", zorder=3)
     ax.set_yticks(positions, [labels[name] for name in order])
     ax.invert_yaxis()
-    ax.set(title="E2 feature group importance", xlabel="Mean absolute SHAP contribution to E2 rank (0–1)")
+    ax.set(title=f"{MODEL_NAME} feature group importance", xlabel=f"Mean absolute SHAP contribution to {MODEL_NAME} rank (0–1)")
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.legend(frameon=False, loc="lower right")
     fig.savefig(out / "shap_group_importance.png", dpi=180)

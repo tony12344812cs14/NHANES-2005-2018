@@ -89,9 +89,10 @@ Code used by more than one notebook lives in `nhanes/`:
 
 ## Modeling (`modeling/`)
 
-The main method is **E2 (TabPFN-3.5 Regressor + Elastic Net)**. Across seven held-out NHANES cycles
-with 317 features, E2 reaches mean AUROC **0.87791**, weighted AUROC **0.88172**, and trapezoidal
-AUPRC **0.49139**. [Step 31 presents the main results and all E2 analyses.](modeling/results/step31_e2_analyses/README.md)
+The main method is the **TabPFN-EN Rank Ensemble**, which averages the within-fold ranks of
+TabPFN-3.5 Regressor and Elastic Net. Across seven held-out NHANES cycles
+with 317 features, TabPFN-EN reaches mean AUROC **0.87791**, weighted AUROC **0.88172**, and trapezoidal
+AUPRC **0.49139**. [Step 31 presents the main results and all TabPFN-EN analyses.](modeling/results/step31_e2_analyses/README.md)
 
 One notebook per step, results and figures saved; the record of every step (in Chinese) is
 `modeling/README.md`. Each notebook has `RUN = False` at the top: it then only reads the saved

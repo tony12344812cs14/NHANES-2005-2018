@@ -1,4 +1,4 @@
-"""Paired analyses of the Step 30 TabPFN and Elastic Net rank ensemble."""
+"""Paired analyses of the TabPFN-EN Rank Ensemble."""
 
 import argparse
 from importlib.metadata import version
@@ -20,6 +20,7 @@ from nhanes.tabpfn_nhis_proxies import EXTRA_PROXIES
 
 
 OUTPUT = REPORTS / "step31_e2_analyses"
+MODEL_NAME = "TabPFN-EN"
 METRICS = ("auroc", "auroc_weighted", "auprc")
 KNHANES_PROXIES = (
     "kr_eq_mobility", "kr_eq_selfcare", "kr_eq_activity", "kr_eq_pain", "kr_bedridden", "kr_bed_days",
@@ -126,20 +127,32 @@ def save_comparisons(records, out, name):
 
 
 def main_results(out):
-    """Publish the Protocol B E2 result alongside the six Step 24 baselines."""
+    """Publish the Protocol B results and the Protocol A literature comparison."""
     baselines = pd.read_csv(REPORTS / "step24_tabpfn_317/models_317_summary.csv")
     protocol = REPORTS / "step30_tabpfn_ensemble"
     summary = pd.read_csv(protocol / "protocol_b_summary.csv").set_index("model")
     folds = pd.read_csv(protocol / "protocol_b_cycles.csv")
-    folds = folds.loc[folds.model.isin(["E2", "tabpfn"])].copy()
-    e2 = summary.loc[["E2"], list(METRICS)].reset_index()
-    e2["n_test_cycles"] = folds.loc[folds.model.eq("E2"), "cycle"].nunique()
-    e2["source_step"] = 30
-    combined = pd.concat([e2, baselines], ignore_index=True)[baselines.columns]
+    folds = folds.loc[folds.model.isin([MODEL_NAME, "tabpfn"])].copy()
+    ensemble = summary.loc[[MODEL_NAME], list(METRICS)].reset_index()
+    ensemble["n_test_cycles"] = folds.loc[folds.model.eq(MODEL_NAME), "cycle"].nunique()
+    ensemble["source_step"] = 30
+    combined = pd.concat([ensemble, baselines], ignore_index=True)[baselines.columns]
     folds["model"] = folds.model.replace({"tabpfn": "TabPFN-3.5 Regressor"})
     out.mkdir(parents=True, exist_ok=True)
     write_csv(combined, out / "main_summary.csv")
     write_csv(folds, out / "main_folds.csv")
+
+    replication = pd.read_csv(protocol / "protocol_a_summary.csv").set_index("model")
+    comparison = replication.loc[[MODEL_NAME, "tabpfn"], ["auroc", "auprc"]].rename(
+        index={"tabpfn": "TabPFN-3.5 Regressor"},
+    )
+    comparison["evaluation"] = "Protocol A, 86 features, stratified 10-fold"
+    # Dang et al. (2024), Supplementary Table 9, unmitigated logistic regression.
+    comparison.loc["Dang et al. (2024) Logistic Regression", ["auroc", "evaluation"]] = [
+        0.793, "Published NHANES 10-fold, Supplementary Table 9",
+    ]
+    comparison["delta_auroc_vs_dang"] = comparison.auroc - 0.793
+    write_csv(comparison.reset_index(), out / "sota_comparison.csv")
 
 
 def external(data, features, dictionary, cycles, out):
@@ -230,6 +243,52 @@ def load_knhanes_proxies(data, path):
     return data.assign(**scores[list(KNHANES_PROXIES)])
 
 
+def external_loco(data, features, categorical, dictionary, cycles, out, args):
+    """Compare one fixed proxy per survey against the full-feature ensemble baseline."""
+    nhis = RESULTS / "step25_tabpfn_nhis"
+    nhis_path = nhis / "inputs/target.csv"
+    nhis_scores = pd.read_csv(nhis_path)
+    pd.testing.assert_frame_equal(nhis_scores[["SEQN", "cycle"]], data[["SEQN", "cycle"]])
+    if not np.isfinite(nhis_scores[PROXY]).all():
+        raise ValueError("The NHIS proxy must be complete")
+    nhis_digest = fingerprint(nhis_path)
+    if json.loads((nhis / "settings.json").read_text())["inputs"].get(nhis_path.name) != nhis_digest:
+        raise ValueError("The NHIS proxy has changed since Step 25")
+    data = load_knhanes_proxies(data.assign(**{PROXY: nhis_scores[PROXY]}), args.knhanes_proxies)
+    knhanes_digest = fingerprint(args.knhanes_proxies)
+    output = RESULTS / "step31_e2_analyses"
+    breakfast = "kr_breakfast_skip"
+    # In the latest cycle, forward validation and LOCO have identical training rows.
+    confirmation = output / "knhanes_screen_forward" / knhanes_digest / breakfast
+    records = []
+    for cycle in cycles:
+        train, test = data.loc[data.cycle.ne(cycle)], data.loc[data.cycle.eq(cycle)]
+        tabpfn, elastic, source = baseline_scores(test, cycle)
+        filename = f"fold_{cycle}.csv.gz"
+        for name, digest in ((PROXY, nhis_digest), (breakfast, knhanes_digest)):
+            path = output / "external_single_loco" / name / digest / filename
+            if not path.is_file():
+                saved = nhis / PROXY / filename if name == PROXY else confirmation / filename
+                if saved.is_file() and (name == PROXY or cycle == data.cycle.max()):
+                    score = load_predictions(saved, test).score.to_numpy()
+                else:
+                    print(f"{cycle} {name}: fitting TabPFN on {len(train):,} observations", flush=True)
+                    score = tabpfn_prediction(train, test, features + [name], categorical,
+                                              args.checkpoint, args.device, args.batch_size)
+                adjusted = fit_elastic(train, test, features, dictionary, extra=(name,))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_csv(test[IDENTITY].assign(score=score, elastic=adjusted), path)
+            # Preserve ranking ties when reading the serialized branch predictions.
+            prediction = load_predictions(path, test, float_precision="round_trip")
+            add_comparison(records, test, name, prediction.score, prediction.elastic, (tabpfn, elastic), source)
+            _, _, score, reference, _ = records[-1]
+            before = fold_metrics(test.assign(score=reference), include_regression=False)
+            after = fold_metrics(test.assign(score=score), include_regression=False)
+            print(f"{cycle} {name}: ΔAUROC {after['auroc'] - before['auroc']:+.5f}, "
+                  f"ΔAUPRC {after['auprc'] - before['auprc']:+.5f}", flush=True)
+    save_comparisons(records, out, "external_single_loco")
+
+
 def knhanes(data, features, categorical, dictionary, cycles, out, args):
     data = load_knhanes_proxies(data, args.knhanes_proxies)
     digest = fingerprint(args.knhanes_proxies)
@@ -276,7 +335,7 @@ def imbalance_both(data, features, categorical, dictionary, cycles, out, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("analysis", choices=("main-results", "external", "knhanes", "imbalance", "imbalance-both"))
+    parser.add_argument("analysis", choices=("main-results", "external", "external-loco", "knhanes", "imbalance", "imbalance-both"))
     parser.add_argument("--out", type=Path, default=OUTPUT)
     parser.add_argument("--cycles", nargs="+")
     parser.add_argument("--resampling", nargs="+", choices=("under25", "over25"), default=("under25", "over25"))
@@ -290,7 +349,7 @@ def main():
         return
     data, features, categorical, inputs = load_cohort(WORK / "features")
     dictionary = pd.read_csv(inputs[1]).set_index("column").type.to_dict()
-    cycles = args.cycles or (sorted(data.cycle.unique()) if args.analysis in ("imbalance", "knhanes") else PILOT_CYCLES)
+    cycles = args.cycles or (sorted(data.cycle.unique()) if args.analysis in ("imbalance", "knhanes", "external-loco") else PILOT_CYCLES)
     if set(cycles) - set(data.cycle.unique()) or len(cycles) != len(set(cycles)):
         parser.error("Use distinct NHANES cycles")
     if args.analysis == "external":
@@ -298,11 +357,13 @@ def main():
     elif args.analysis == "imbalance":
         imbalance(data, features, dictionary, cycles, args.out)
     else:
-        if args.analysis == "knhanes" and not args.knhanes_proxies.is_file():
+        if args.analysis in ("knhanes", "external-loco") and not args.knhanes_proxies.is_file():
             parser.error(f"Step 19 KNHANES proxy input is missing: {args.knhanes_proxies}")
         check_tabpfn_baseline(args.checkpoint, inputs)
         if args.analysis == "knhanes":
             knhanes(data, features, categorical, dictionary, cycles, args.out, args)
+        elif args.analysis == "external-loco":
+            external_loco(data, features, categorical, dictionary, cycles, args.out, args)
         else:
             imbalance_both(data, features, categorical, dictionary, cycles, args.out, args)
 

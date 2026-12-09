@@ -1,4 +1,4 @@
-"""Forward screening and confirmation of KNHANES features for E2."""
+"""Forward screening and confirmation of KNHANES features for TabPFN-EN."""
 
 import argparse
 from pathlib import Path
