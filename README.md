@@ -117,6 +117,7 @@ the NHANES LOCO AUROC.
 Step 14 looks at one specific group, pregnant women (left out of the analysis population): the general
 model against a model trained on pregnant women only, both leave-one-cycle-out. Step 15 retrains the
 pregnant-only model on the top 3–50 features to see whether feature selection closes the gap.
+[Step 31 evaluates TabPFN-EN on the same pregnancy cohort.](modeling/results/step31_e2_analyses/README.md#懷孕者次群體分析)
 
 Step 16 repeats step 8 (TabPFN / TabICL, classifier and regressor) on the cohorts and variables of the
 other four papers: Chen et al. 2025 (adults living alone), Jin et al. 2025 (serum PFAS), ShangGuan et al.
@@ -127,6 +128,22 @@ AUROC above the best conventional baseline in each of them.
 Step 17 tests the model on NHANES August 2021 – August 2023, the first cycle after the pandemic pause
 (`_L` files, added to `nhanes/download.py`; `NHANES_COHORT=post2021` builds its feature table), with the
 208 features that cycle still has.
+
+### Class imbalance across seven NHANES cycles
+
+All settings use the same 317 features and seven leave-one-cycle-out tests. The TabPFN branch uses
+the same predictions throughout. The resampling variants use unweighted Elastic Net. The AUROC
+intervals use paired PSU bootstrap resampling with Bonferroni correction across the four comparisons.
+
+| Elastic Net setting | AUROC | Weighted AUROC | Trapezoidal AUPRC | ΔAUROC vs. class weighting (95% CI) | ΔAUPRC | AUROC gains |
+|---|---:|---:|---:|---:|---:|---:|
+| Balanced class weights | 0.877907 | 0.881717 | 0.491386 | — | — | — |
+| Unweighted | 0.876504 | 0.880032 | 0.489389 | −0.001403 [−0.002574, −0.000340] | −0.001997 | 0/7 |
+| Random undersampling to 25% positive | 0.875218 | 0.878927 | 0.485204 | −0.002689 [−0.004062, −0.001393] | −0.006182 | 0/7 |
+| Random oversampling to 25% positive | 0.877931 | 0.881568 | 0.491882 | +0.000023 [−0.000492, +0.000513] | +0.000496 | 5/7 |
+| SMOTE to 25% positive | 0.877101 | 0.881044 | 0.491211 | −0.000807 [−0.001676, +0.000050] | −0.000175 | 1/7 |
+
+[Machine-readable summary](modeling/results/step31_e2_analyses/imbalance_summary.csv) · [Paired results by cycle](modeling/results/step31_e2_analyses/imbalance_folds.csv)
 
 ## Data analysis (`data_analysis/`)
 

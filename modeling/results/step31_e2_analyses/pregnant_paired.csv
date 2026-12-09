@@ -1,0 +1,3 @@
+case,reference,delta_within_cycle_auroc,lower_auroc,upper_auroc
+general_plus_pregnant,general,-0.003379224030037542,-0.008261889862327934,0.0010653942428035244
+pregnant_only,general,-0.10212765957446801,-0.16189142678347937,-0.0452377972465583

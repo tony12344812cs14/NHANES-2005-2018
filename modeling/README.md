@@ -20,7 +20,7 @@ Step 21 起的逐期指標、彙總表、圖和執行狀態集中在 [`modeling/
 | 3 | 指標：**AUROC（主指標，10/29 使用者確認）**；輔助 AUPRC、Brier 與校準、固定閾值的敏感度 / 特異度；加權與不加權各報一次 | 已確認 |
 | 4 | 解釋：SHAP，並檢查有沒有可疑的洩漏特徵 | Step 31 TabPFN-EN 群組 SHAP，Step 21、22 提供單模型分析 |
 | 5 | 外部資料（韓國 KNHANES，討論見 `docs/external_data.md`）：只用 KNHANES 也有的特徵（step 9）、NHANES 訓練拿 KNHANES 測試（step 10）、KNHANES 加進訓練（step 11）、校準（step 12）、韓國模型分數當特徵（step 18）、韓國獨有變數的代理特徵（step 19） | Step 31 統整 TabPFN-EN 的 NHIS 與 KNHANES 代理欄位實驗 |
-| 6 | 特定族群：懷孕者，一般模型對只用該族群訓練的模型（step 14）、只用前 k 個強特徵（step 15） | step 14、15 完成 |
+| 6 | 特定族群：懷孕者，一般模型對只用該族群訓練的模型（step 14）、只用前 k 個強特徵（step 15） | Step 31 以 TabPFN-EN 複驗三種訓練設定 |
 | 7 | 表格基礎模型用在其他論文的族群和變數上：Chen 2025（獨居者）、Jin 2025（PFAS）、ShangGuan 2026（少運動者）、Price 2024（穿戴裝置）（step 16） | 完成 |
 | 8 | COVID 後：2005–2018 訓練，測 NHANES 2021 年 8 月 – 2023 年 8 月（step 17） | 完成 |
 | 9 | 類別不平衡：比較類別權重、欠採樣、複製過採樣與 SMOTE | Step 31 TabPFN-EN 逐期配對結果，Step 20 提供原始 TabPFN 分類實驗 |
@@ -499,6 +499,8 @@ AP 使用 `average_precision_score`，依召回率增量加權精確率。
 - **特徵比人數重要**：在每個樣本數下，317 個特徵都比 k114 高約 0.04，是最後 7,000 人增益的 20 倍左右。
 
 ### 11/15 Step 14：懷孕者，一般模型對只用懷孕者訓練的模型
+
+[主方法 TabPFN-EN 的懷孕者次群體分析](results/step31_e2_analyses/README.md#懷孕者次群體分析)
 
 `step14_pregnant.ipynb`。分析族群本來排除檢查時懷孕的人；這一步把她們當成特定族群來看。
 
@@ -1115,6 +1117,7 @@ AUROC 提高 0.00174，七期中六期較高（95% 配對區間 [+0.00050, +0.00
 · [與 Dang 等人的 SOTA 比較](results/step31_e2_analyses/README.md#與專案指定的-sota-比較)
 · [NHIS 與 KNHANES 七期比較](results/step31_e2_analyses/README.md#外部資料的七期-loco)
 · [類別不平衡](results/step31_e2_analyses/README.md#類別不平衡) · [群組 SHAP](results/step31_e2_analyses/README.md#tabpfn-en-群組-shap)
+· [懷孕者次群體分析](results/step31_e2_analyses/README.md#懷孕者次群體分析)
 
 ### 結果檔案索引
 
