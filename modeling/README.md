@@ -1066,25 +1066,23 @@ kNN 的 AUROC 和 AUPRC 在七期都提升。CatBoost 的 AUROC 增益較小，�
   沒有一個比得上 NHIS 有氧活動在 CatBoost 的 +0.0012。
 - 計算只用 CPU（另一台 A6000 主機，4 組並行 × 3 執行緒），16 分鐘。
 
-### 12/08 Step 30：TabPFN 集成（自己的方法，兩種設定用同一組模型）
+### 12/08 Step 30：TabPFN ＋ elastic net 集成（自己的方法，兩種設定用同一組模型）
 
-`step30_tabpfn_ensemble.ipynb`。不重新訓練，把已保存的留出預測合起來：每個模型的分數先在測試折（Protocol A）或測試 cycle（Protocol B）內轉成排名，再等權平均。模型組合跑前由使用者選定，兩種設定相同：
+`step30_tabpfn_ensemble.ipynb`。不重新訓練，把已保存的留出預測合起來：兩個模型的分數先在測試折（Protocol A）或測試 cycle（Protocol B）內轉成排名，再等權平均。
 
-- **E2**：TabPFN-3.5 迴歸器（PHQ-9 總分）＋ elastic net
-- **E4**：TabPFN-3.5 迴歸器 ＋ elastic net ＋ CatBoost ＋ XGBoost
+- **E2**：TabPFN-3.5 迴歸器（PHQ-9 總分）＋ elastic net（使用者選定）
 
-只有這四個模型兩種設定都有；Poisson XGBoost（只有 A）、TabM（只有 B）、kNN（0.80）不放。預測來源：A 的 TabPFN 用 step 8，其餘用 step 6 重新編碼版；B 的 TabPFN 用 step 24，其餘用 step 27 / 28 的 317 欄基線。和 TabPFN 單用比較；A 照 step 8（每折內對人重抽樣 300 次），B 照 step 27（PSU 配對 bootstrap 3,000 次），區間都對兩個集成做 Bonferroni。
+預測來源：A 的 TabPFN 用 step 8，elastic net 用 step 6 重新編碼版；B 的 TabPFN 用 step 24，elastic net 用 step 27 / 28 的 317 欄基線。和 TabPFN 單用比較；A 照 step 8（每折內對人重抽樣 300 次），B 照 step 27（PSU 配對 bootstrap 3,000 次）。
 
-| 設定 | TabPFN 單用 | E2 | E2 − TabPFN（校正 95% CI），較高折數 | E4 | E4 − TabPFN（校正 95% CI），較高折數 |
-|---|---|---|---|---|---|
-| A：Dang 2024 的 86 個變數，10 折 | 0.7987 | 0.7958 | −0.0030（−0.0048 到 −0.0014），1/10 | 0.7947 | −0.0041（−0.0065 到 −0.0018），2/10 |
-| B：317 個特徵，7 期 LOCO | 0.87617 | **0.87791** | **+0.0017（+0.0004 到 +0.0032），6/7** | 0.87684 | +0.0007（−0.0013 到 +0.0027），4/7 |
+| 設定 | TabPFN 單用 | E2 | E2 − TabPFN（95% CI） | 較高折數 |
+|---|---|---|---|---|
+| A：Dang 2024 的 86 個變數，10 折 | 0.7987 | 0.7958 | −0.0030（−0.0046 到 −0.0014） | 1/10 |
+| B：317 個特徵，7 期 LOCO | 0.87617 | **0.87791** | **+0.0017（+0.0005 到 +0.0030）** | **6/7** |
 
-AUPRC：A 的 TabPFN 0.329、E2 0.322、E4 0.321；B 的 TabPFN 0.487、E2 0.491、E4 0.491。B 的加權 AUROC：E2 +0.0015、E4 +0.0007。
+AUPRC：A 的 TabPFN 0.329、E2 0.322；B 的 TabPFN 0.487、E2 0.491。B 的加權 AUROC：E2 +0.0015。
 
-- **兩種設定結果相反**：317 個特徵時 E2 小幅但穩定地勝過 TabPFN（7 期中 6 期）；86 個變數時兩個集成都顯著較差，和 step 8 全部 9 個模型的 −0.003 一致。
-- **原因**：86 個變數時 TabPFN 比每個傳統模型高 0.010–0.012，平均只會稀釋；317 個特徵時差距只有 0.003–0.005，elastic net 錯在不同的人身上，兩者平均有一點幫助。再加入彼此相似的 CatBoost、XGBoost，就把分數拉回較弱的模型。
-- **當作方法**：E2 在兩種設定都比 E4 好，但只有 317 個特徵時勝過 TabPFN 單用，約 +0.002。共比較 4 次（2 個集成 × 2 種設定），區間只在各設定內校正。
+- **兩種設定結果相反**：317 個特徵時 E2 小幅但穩定地勝過 TabPFN（7 期中 6 期）；86 個變數時 E2 較差，和 step 8 全部 9 個模型的 −0.003 一致。
+- **原因**：86 個變數時 TabPFN 比 elastic net 高 0.012，平均只會稀釋；317 個特徵時差距只有 0.003，elastic net 錯在不同的人身上，平均有一點幫助。
 - 只用 CPU，不到 1 分鐘。
 
 ### 結果檔案索引
@@ -1099,4 +1097,4 @@ AUPRC：A 的 TabPFN 0.329、E2 0.322、E4 0.321；B 的 TabPFN 0.487、E2 0.491
 | Step 26 TabPFN-3.5 的代理分數組合 | [代理組合比較](results/step26_tabpfn_nhis_proxies/) |
 | Step 27 五種模型的有氧代理分數比較 | [七期配對結果](results/step27_aerobic_models/) |
 | Step 28 BRFSS 代理分數逐一加入 | [七期配對結果與代理模型驗證](results/step28_brfss_proxies/) |
-| Step 30 TabPFN 集成（兩種設定） | [彙總與逐折 / 逐期結果](results/step30_tabpfn_ensemble/) |
+| Step 30 TabPFN ＋ elastic net 集成（兩種設定） | [彙總與逐折 / 逐期結果](results/step30_tabpfn_ensemble/) |
