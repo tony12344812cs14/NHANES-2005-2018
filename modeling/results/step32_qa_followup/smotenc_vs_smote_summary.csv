@@ -1,0 +1,2 @@
+case,test_cycles,baseline_auroc,auroc,delta_auroc,baseline_auroc_weighted,auroc_weighted,delta_auroc_weighted,baseline_auprc,auprc,delta_auprc,auroc_wins,adjusted_lower_auroc,adjusted_upper_auroc
+elastic_smotenc25,7,0.8771005597395568,0.8648149065197185,-0.012285653219838433,0.8810447233572524,0.8694037293192911,-0.011640994037961325,0.4912053973358799,0.4583763465340759,-0.03282905080180402,0,-0.014415490485323562,-0.010222762770529976

@@ -36,8 +36,8 @@ XGB_FIXED = dict(learning_rate=0.05, n_estimators=2000, subsample=0.8, colsample
                  n_jobs=THREADS, random_state=SEED)
 
 
-def logreg_matrix(train, test, dic, *, return_groups=False):
-    """Fit on training rows, optionally returning the original feature of each encoded column."""
+def logreg_preprocessor(train, dic):
+    """Build the Step 31 transformer and the fold-specific raw feature conversion."""
     cat = [c for c in train if dic.get(c) == "categorical"]
     num = [c for c in train if c not in cat]
     na_cols = [c for c in num if (train[c] == -1).any()]
@@ -50,18 +50,26 @@ def logreg_matrix(train, test, dic, *, return_groups=False):
         df[cat] = df[cat].astype("float").fillna(-99).astype(int).astype(str)  # missing = own level
         return df
 
-    tr, te = split_na(train), split_na(test)
     nums = num + [f"{c}__na" for c in na_cols]
     ct = ColumnTransformer([
         ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), nums),
         ("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20, sparse_output=False), cat),
     ])
-    A, B = ct.fit_transform(tr), ct.transform(te)
+    return ct, split_na
+
+
+def logreg_matrix(train, test, dic, *, return_groups=False):
+    """Fit on training rows, optionally returning the original feature of each encoded column."""
+    ct, convert = logreg_preprocessor(train, dic)
+    A, B = ct.fit_transform(convert(train)), ct.transform(convert(test))
     if not return_groups:
         return A, B
 
+    nums, cat = [columns for _, _, columns in ct.transformers]
     stats = ct.named_transformers_["num"].named_steps["simpleimputer"].statistics_ if nums else []
-    groups = [name for name, stat in zip(num + na_cols, stats) if not np.isnan(stat)]
+    n_original_numeric = len(train.columns) - len(cat)
+    numeric_groups = nums[:n_original_numeric] + [c.removesuffix("__na") for c in nums[n_original_numeric:]]
+    groups = [name for name, stat in zip(numeric_groups, stats) if not np.isnan(stat)]
     if cat:
         encoder = ct.named_transformers_["cat"]
         for name, categories, infrequent in zip(cat, encoder.categories_, encoder.infrequent_categories_):
